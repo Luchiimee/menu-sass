@@ -529,6 +529,7 @@ if (loading) return (
 // Heladería y gastronomía tienen cartas separadas: al cambiar de plantilla las otras quedan guardadas pero ocultas.
 const isIce = ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '');
 const listProducts = isIce ? products.filter((p: any) => p.menu_kind === 'helado' && !isIceCreamProduct(p)) : products.filter((p: any) => p.menu_kind !== 'helado');
+const hiddenCount = products.filter((p: any) => (p.menu_kind === 'helado') !== isIce).length;
 const catsView = categories.filter((c: any) => (c.menu_kind === 'helado') === isIce);
 const isNoPhotoTemplate = selectedTemplate && templatesSinFoto.some(t => selectedTemplate.toLowerCase().includes(t));
 
@@ -607,7 +608,8 @@ const maxProds = maxProductsForPlan(currentPlan);
 
        {/* --- BARRA DE HERRAMIENTAS Y BÚSQUEDA --- */}
       <div className="mt-8 flex flex-col gap-6">
-       {activeTab === 'products' && (
+       {activeTab === 'products' && hiddenCount > 0 && (<div className="flex items-start gap-2 px-4 py-3 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-medium text-gray-500"><Info size={14} className="shrink-0 mt-0.5"/><span>Tenés <b>{hiddenCount}</b> producto{hiddenCount > 1 ? 's' : ''} {isIce ? 'de gastronomía' : 'de heladería'} guardado{hiddenCount > 1 ? 's' : ''}. No se muestran ni se pueden editar con esta plantilla; vuelven cuando elijas una {isIce ? 'de gastronomía' : 'de heladería'} en <Link href="/dashboard/templates" className="font-bold text-fresco hover:underline">Plantillas</Link>.</span></div>)}
+{activeTab === 'products' && (
     <div className="flex flex-wrap items-center justify-between gap-4 animate-in fade-in duration-300">
         <div className="relative flex-1 max-w-xl flex items-center gap-3">
             
