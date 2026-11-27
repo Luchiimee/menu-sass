@@ -1,7 +1,8 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Minus, Plus, Search, Store, AlertCircle, ChevronDown } from 'lucide-react';
 import CartFooter from '../../CartFooter';
+import { useCart } from '@/context/CartContext';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
 import { getProductDisplayPrice } from '@/lib/productPricing';
 import { flavorsOf, isIceCreamProduct, money, sizeLimits, sumCounts, trimCounts } from './iceCream';
@@ -48,6 +49,25 @@ const scoopColor = (name: string) => {
   return SCOOPS[h % SCOOPS.length];
 };
 
+// Cantidad en el carrito de un producto simple (mismo comportamiento que las otras plantillas).
+function Qty({ p, price, T, blocked, onBlocked }: any) {
+  const { productUnits, stepProduct } = useCart();
+  const n = productUnits(p.id);
+  const item = { ...p, price };
+  const step = (d: number) => { if (blocked) return onBlocked(); stepProduct(item, d); };
+  return (
+    <div className="flex items-center gap-1.5">
+      {n > 0 && (
+        <>
+          <button aria-label={`Quitar ${p.name}`} onClick={() => step(-1)} className="w-9 h-9 rounded-xl border flex items-center justify-center active:scale-90 transition-all" style={{ borderColor: T.line, color: T.name }}><Minus size={14} strokeWidth={3} /></button>
+          <span className="min-w-[18px] text-center font-black text-base" style={{ color: T.name }}>{n}</span>
+        </>
+      )}
+      <button aria-label={`Agregar ${p.name}`} onClick={() => step(1)} className="w-9 h-9 rounded-xl flex items-center justify-center active:scale-90 transition-all" style={{ background: T.btnBg, color: T.btnText }}><Plus size={16} strokeWidth={3} /></button>
+    </div>
+  );
+}
+
 function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed }: any) {
   const variations: any[] = product.variations || [];
   // Sin tamaño preseleccionado (en la galería sí, para que el mockup muestre los sabores).
@@ -77,27 +97,31 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
   }, [flavors, search, cat]);
   const catNames = useMemo(() => Array.from(new Set(flavors.map((f: any) => (f.category || '').trim() || 'Sabores'))) as string[], [flavors]);
 
-  const add = () => {
-    const extras = picked.map((id) => {
-      const f = flavors.find((x: any) => String(x.id) === id);
-      return { id, name: f?.name || '', price: 0, quantity: counts[id] };
-    });
+  const pickedOf = (c: Record<string, number>) => Object.keys(c).filter((k) => c[k] > 0);
+  const add = (c: Record<string, number> = counts) => {
     if (!v || size === null) return;
+    const extras = pickedOf(c).map((id) => {
+      const f = flavors.find((x: any) => String(x.id) === id);
+      return { id, name: f?.name || '', price: 0, quantity: c[id] };
+    });
     onAddToCart({ ...product, id: `${product.id}-${size}`, name: `${product.name} (${v.label})`, price: Number(v.price) }, 1, extras);
     setCounts({}); setConfirmOne(false); setSearch('');
   };
-  const go = () => {
+  // Al completar los sabores del tamaño el pedido sube solo al carrito (igual que un producto normal).
+  const go = (c: Record<string, number> = counts) => {
     if (!isOpen && !isMockup) return onClosed();
-    if (!ok) return;
-    if (picked.length === 1) return setConfirmOne(true);
-    add();
+    if (sumCounts(c) < min) return;
+    if (pickedOf(c).length === 1 && sumCounts(c) > 1) { setCounts(c); return setConfirmOne(true); }
+    add(c);
   };
   const inc = (f: any) => {
     if (f.is_available === false || full) return;
-    setCounts({ ...counts, [f.id]: (counts[f.id] || 0) + 1 });
+    const next = { ...counts, [f.id]: (counts[f.id] || 0) + 1 };
+    setCounts(next);
+    if (sumCounts(next) >= max) go(next);
   };
   const dec = (f: any) => setCounts({ ...counts, [f.id]: Math.max(0, (counts[f.id] || 0) - 1) });
-  const lone = picked.length === 1 ? flavors.find((x: any) => String(x.id) === picked[0]) : null;
+  const lone = picked.length === 1 && total > 1 ? flavors.find((x: any) => String(x.id) === picked[0]) : null;
 
   const Step = ({ f }: any) => {
     const n = counts[f.id] || 0;
@@ -140,12 +164,18 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
 
       {v ? (
         <>
-      <div className="flex items-baseline justify-between mb-1">
-        <p className="text-[11px] font-black uppercase tracking-widest" style={{ color: T.muted }}>2 · Elegí los sabores</p>
-        <span className="font-black text-sm" style={{ color: T.grid ? T.accent : T.name }}>{total} de {max}</span>
-      </div>
-      <div className="h-1.5 rounded-full overflow-hidden mb-1.5" style={{ background: T.track }}>
-        <div className="h-full rounded-full transition-all" style={{ width: `${(total / max) * 100}%`, background: T.accent }} />
+      <div className="pt-2 pb-2.5 mb-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline justify-between mb-1">
+              <p className="text-[11px] font-black uppercase tracking-widest" style={{ color: T.muted }}>2 · Elegí los sabores</p>
+              <span className="font-black text-sm" style={{ color: T.grid ? T.accent : T.name }}>{total} de {max}</span>
+            </div>
+            <div className="h-1.5 rounded-full overflow-hidden" style={{ background: T.track }}>
+              <div className="h-full rounded-full transition-all" style={{ width: `${(total / max) * 100}%`, background: T.accent }} />
+            </div>
+          </div>
+        </div>
       </div>
       <p className="text-xs mb-3" style={{ color: T.muted }}>
         {min === max ? `Elegí ${max} sabor${max > 1 ? 'es' : ''}.` : `Elegí de ${min} a ${max} sabores.`} Podés repetir el mismo.
@@ -216,14 +246,20 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
       ))}
       {groups.length === 0 && <p className="text-center text-xs py-6 font-bold" style={{ color: T.muted }}>No encontramos ese sabor.</p>}
 
-      <button onClick={go} className="w-full h-14 rounded-2xl font-black text-base active:scale-[0.98] transition-all mt-2"
-        style={{ background: ok ? (T.grid ? '#F6EBDD' : '#2B1B22') : (T.grid ? '#4A3A31' : '#CDB9C2'), color: ok ? (T.grid ? '#1D1411' : '#fff') : (T.grid ? '#8A7868' : '#fff') }}>
-        {ok ? `Agregar · ${v.label} · ${money(Number(v.price))}` : `Elegí al menos ${min} sabor${min > 1 ? 'es' : ''}`}
-      </button>
 
         </>
       ) : (
         <p className="text-xs font-semibold text-center py-3" style={{ color: T.muted }}>Elegí un tamaño para ver los sabores.</p>
+      )}
+
+      {total > 0 && !confirmOne && (
+        <div className="fixed bottom-5 z-40 flex items-center gap-3 pl-4 pr-1.5 h-14 rounded-2xl shadow-2xl border"
+          style={{ left: 'max(1.25rem, calc(50% - 215px + 1.25rem))', background: T.card, borderColor: T.cardBorder, color: T.name }}>
+          <span className="font-black text-sm whitespace-nowrap">{total} de {max}</span>
+          {ok && total < max
+            ? <button onClick={() => go()} className="h-11 px-4 rounded-xl font-black text-sm active:scale-95 transition-all whitespace-nowrap" style={{ background: T.btnBg, color: T.btnText }}>Agregar · {money(Number(v.price))}</button>
+            : <span className="text-[11px] font-semibold pr-3" style={{ color: T.muted }}>Elegí {min - total > 0 ? `${min - total} más` : ''}</span>}
+        </div>
       )}
 
       {confirmOne && lone && (
@@ -233,7 +269,7 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
             <div className="w-12 h-12 rounded-2xl bg-[#FDE8EF] text-[#D6336C] flex items-center justify-center mb-3"><AlertCircle size={26} /></div>
             <h3 className="font-black text-xl leading-tight mb-2">Estás pidiendo un solo gusto</h3>
             <p className="text-[15px] leading-snug text-[#5B4350] mb-5">Se te va a enviar {v.label} de {lone.name} solamente. ¿Estás de acuerdo?</p>
-            <button onClick={add} className="w-full h-12 rounded-2xl bg-[#D6336C] text-white font-black mb-2.5">Sí, es lo que quiero</button>
+            <button onClick={() => add()} className="w-full h-12 rounded-2xl bg-[#D6336C] text-white font-black mb-2.5">Sí, es lo que quiero</button>
             <button onClick={() => setConfirmOne(false)} className="w-full h-12 rounded-2xl border border-[#F0C9D6] font-bold">Cambiar sabores</button>
           </div>
         </div>
@@ -250,6 +286,18 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
   // Con el link común (casa / delivery): armador por kilo primero y el resto del menú plegado.
   const isMesa = !!mesaLabel;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuCat, setMenuCat] = useState('');
+  const headerRef = useRef<HTMLElement | null>(null);
+  const [headerH, setHeaderH] = useState(0);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const measure = () => setHeaderH(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const hasSizes = (p: any) => p.sale_type === 'peso' && Array.isArray(p.variations) && p.variations.length > 0;
   const addSized = (p: any, v: any, idx: number) => {
     onAddToCart({ ...p, id: `${p.id}-${idx}`, name: `${p.name} (${v.label})`, price: Number(v.price) }, 1, []);
@@ -276,7 +324,7 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
 
   return (
     <div className="flex flex-col min-h-screen font-sans relative" style={{ background: T.bg, color: T.text }}>
-      <header className="px-5 pt-10 pb-5 sticky top-0 z-30 border-b" style={{ background: T.head, borderColor: T.line }}>
+      <header ref={headerRef} className="px-5 pt-10 pb-5 sticky top-0 z-30 border-b" style={{ background: T.head, borderColor: T.line }}>
         <div className="flex items-center justify-between mb-4">
           <div className="px-4 py-1.5 rounded-full font-black uppercase italic tracking-widest text-[9px] flex items-center gap-1.5 text-white"
             style={{ backgroundColor: mesaLabel ? '#d97706' : isOpen ? '#10b981' : '#ef4444' }}>
@@ -313,8 +361,21 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
               <span className="font-black text-[15px]">Resto del menú <span className="font-bold opacity-60">· {others.length}</span></span>
               <ChevronDown size={18} className={`transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
             </button>}
-            {(menuOpen || isMesa) && <div className={isMesa ? '-mx-5' : 'pt-4 -mx-5'}>
-        {otherGroups.map(([title, list]) => (
+            {(menuOpen || isMesa) && (otherGroups.length > 1 || (isMesa && builders.length > 0)) && (
+              <div className="flex gap-2 overflow-x-auto pt-4 pb-1 -mx-1 px-1" style={{ scrollbarWidth: 'none' }}>
+                {['', ...otherGroups.map(([t]) => t), ...(isMesa && builders.length ? ['Helados'] : [])].map((c) => {
+                  const on = menuCat === c;
+                  return (
+                    <button key={c || 'todos'} onClick={() => setMenuCat(c)} className="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-black border-2 transition-all active:scale-95"
+                      style={{ borderColor: on ? T.accent : T.line, background: on ? (T.grid ? T.accent : T.soft) : 'transparent', color: on ? (T.grid ? '#1D2A12' : T.name) : T.muted }}>
+                      {c || 'Todos'}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {(menuOpen || isMesa) && <div className={isMesa ? '-mx-5' : 'pt-2 -mx-5'}>
+        {otherGroups.filter(([title]) => !menuCat || menuCat === title).map(([title, list]) => (
           <section key={title} className="px-5 mt-2 mb-4">
             <h2 className="font-black text-lg mb-3" style={{ color: T.text }}>{title}</h2>
             <div className="rounded-[1.4rem] overflow-hidden border" style={{ background: T.card, borderColor: T.cardBorder }}>
@@ -331,7 +392,9 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <span className="font-black text-sm" style={{ color: T.name }}>{price.isFrom ? 'Desde ' : ''}{money(price.amount)}</span>
-                      <button aria-label={`Agregar ${p.name}`} onClick={() => { if (!isOpen && !isMockup) return setClosed(true); if (hasSizes(p)) return setPick(p); onAddToCart({ ...p, price: price.amount }, 1, []); }} className="w-9 h-9 rounded-xl flex items-center justify-center active:scale-90 transition-all" style={{ background: T.btnBg, color: T.btnText }}><Plus size={16} strokeWidth={3} /></button>
+                      {hasSizes(p) || isMockup
+                        ? <button aria-label={`Agregar ${p.name}`} onClick={() => { if (!isOpen && !isMockup) return setClosed(true); if (hasSizes(p)) return setPick(p); onAddToCart({ ...p, price: price.amount }, 1, []); }} className="w-9 h-9 rounded-xl flex items-center justify-center active:scale-90 transition-all" style={{ background: T.btnBg, color: T.btnText }}><Plus size={16} strokeWidth={3} /></button>
+                        : <Qty p={p} price={price.amount} T={T} blocked={!isOpen} onBlocked={() => setClosed(true)} />}
                     </div>
                   </div>
                 );
@@ -343,10 +406,12 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
           </section>
         )}
 
+        {(!isMesa || !menuCat || menuCat === 'Helados') && <>
         {isMesa && otherGroups.length > 0 && builders.length > 0 && <h2 className="px-5 mt-2 font-black text-lg" style={{ color: T.text }}>Helados</h2>}
         {builders.map((p: any) => (
           <Builder key={p.id} product={p} T={T} flavors={flavorsOf(p, fetchedExtras)} isOpen={isOpen} isMockup={isMockup} onAddToCart={onAddToCart} onClosed={() => setClosed(true)} />
         ))}
+        </>}
 
 
         {pick && (

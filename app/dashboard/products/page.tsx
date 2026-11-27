@@ -376,7 +376,8 @@ const openEditModal = async (product: any) => {
         } else {
             // Lógica de categoría por defecto (la misma que ya tenías)
             let categoryIdToUse = formData.category_id;
-            if (!categoryIdToUse) {
+            // En heladería no se asigna categoría por defecto: sin categoría queda en "Otros".
+            if (!categoryIdToUse && !isIce) {
                 const { data: allCats } = await supabase.from('categories').select('id, menu_kind').eq('restaurant_id', restaurantId);
                 const cats = (allCats || []).filter((c: any) => (c.menu_kind === 'helado') === isIce);
                 if (cats.length > 0) {
