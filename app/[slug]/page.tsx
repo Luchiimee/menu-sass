@@ -95,7 +95,7 @@ async function loadPage(slug: string): Promise<PageState> {
   const restaurantId = body.restaurant.id;
   const { data: rawProducts } = await supabase
     .from("products")
-    .select("id, name, description, price, image_url, video_url, category_id, sale_type, variations, es_destacado, menu_kind")
+    .select("id, name, description, price, image_url, video_url, category_id, sale_type, variations, es_destacado, menu_kind, ice_channel")
     .eq("restaurant_id", restaurantId)
     .order("name", { ascending: true });
 

@@ -246,14 +246,19 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
   const T = themeFor(variant, restaurant);
   const [closed, setClosed] = useState(false);
   const [pick, setPick] = useState<any>(null);
-  // En la mesa (QR) el cliente está en el local: el resto del menú arranca abierto.
-  const [menuOpen, setMenuOpen] = useState(!!mesaLabel);
+  // Con QR de mesa el cliente está en el local: se ve como un menú normal (todo abierto, helado por bochas).
+  // Con el link común (casa / delivery): armador por kilo primero y el resto del menú plegado.
+  const isMesa = !!mesaLabel;
+  const [menuOpen, setMenuOpen] = useState(false);
   const hasSizes = (p: any) => p.sale_type === 'peso' && Array.isArray(p.variations) && p.variations.length > 0;
   const addSized = (p: any, v: any, idx: number) => {
     onAddToCart({ ...p, id: `${p.id}-${idx}`, name: `${p.name} (${v.label})`, price: Number(v.price) }, 1, []);
     setPick(null);
   };
-  const builders = (products || []).filter(isIceCreamProduct);
+  const builders = (products || []).filter(isIceCreamProduct).filter((p: any) => {
+    const ch = p.ice_channel || 'both';
+    return isMockup || ch === 'both' || (isMesa ? ch === 'mesa' : ch === 'delivery');
+  });
   const others = (products || []).filter((p: any) => p && p.id && !isIceCreamProduct(p));
   // El menú propio de la heladería se ordena por categoría (Cafetería, Tortas, Bebidas…).
   const otherGroups: [string, any[]][] = (() => {
@@ -304,11 +309,11 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
 
         {otherGroups.length > 0 && (
           <section className="px-5 mt-5">
-            <button onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className="w-full flex items-center justify-between px-4 h-14 rounded-2xl border active:scale-[0.99] transition-all" style={{ background: T.card, borderColor: T.cardBorder, color: T.text }}>
+            {!isMesa && <button onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className="w-full flex items-center justify-between px-4 h-14 rounded-2xl border active:scale-[0.99] transition-all" style={{ background: T.card, borderColor: T.cardBorder, color: T.text }}>
               <span className="font-black text-[15px]">Resto del menú <span className="font-bold opacity-60">· {others.length}</span></span>
               <ChevronDown size={18} className={`transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {menuOpen && <div className="pt-4 -mx-5">
+            </button>}
+            {(menuOpen || isMesa) && <div className={isMesa ? '-mx-5' : 'pt-4 -mx-5'}>
         {otherGroups.map(([title, list]) => (
           <section key={title} className="px-5 mt-2 mb-4">
             <h2 className="font-black text-lg mb-3" style={{ color: T.text }}>{title}</h2>
@@ -338,6 +343,7 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
           </section>
         )}
 
+        {isMesa && otherGroups.length > 0 && builders.length > 0 && <h2 className="px-5 mt-2 font-black text-lg" style={{ color: T.text }}>Helados</h2>}
         {builders.map((p: any) => (
           <Builder key={p.id} product={p} T={T} flavors={flavorsOf(p, fetchedExtras)} isOpen={isOpen} isMockup={isMockup} onAddToCart={onAddToCart} onClosed={() => setClosed(true)} />
         ))}

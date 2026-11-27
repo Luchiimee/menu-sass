@@ -16,7 +16,17 @@ const DEFAULT_SIZES: Size[] = [
   { label: '½ kg', price: '', min_flavors: 1, max_flavors: 4 },
   { label: '1 kg', price: '', min_flavors: 1, max_flavors: 5 },
 ];
+const CUP_SIZES: Size[] = [
+  { label: '1 bocha', price: '', min_flavors: 1, max_flavors: 1 },
+  { label: '2 bochas', price: '', min_flavors: 1, max_flavors: 2 },
+  { label: '3 bochas', price: '', min_flavors: 1, max_flavors: 3 },
+];
 const DEFAULT_CAT = 'Sabores';
+const CHANNELS = [
+  { v: 'both', label: 'Delivery y en el local' },
+  { v: 'delivery', label: 'Solo delivery / retiro' },
+  { v: 'mesa', label: 'Solo en el local (mesa)' },
+];
 
 interface Props {
   supabase: any;
@@ -28,13 +38,83 @@ interface Props {
   notify?: (msg: string) => void;
 }
 
+const cardCls = 'bg-white border border-gray-200 rounded-2xl shadow-sm';
+const inputCls = 'w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-none focus:border-fresco focus:bg-white transition';
+
+// Un "armador": un producto de helado con tamaños (precio + mín/máx de sabores) y dónde se muestra.
+function ArmadorCard({ product, supabase, products, setProducts, notify, onRemove }: any) {
+  const [sizes, setSizes] = useState<Size[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    setSizes((product.variations || []).map((v: any) => ({ label: v.label || '', price: v.price ?? '', min_flavors: v.min_flavors ?? 1, max_flavors: v.max_flavors ?? 1 })));
+  }, [product.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setSize = (i: number, patch: Partial<Size>) => setSizes(sizes.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  const valid = sizes.length > 0 && sizes.every(s => s.label.trim() && Number(s.price) > 0 && Number(s.max_flavors) >= 1 && Number(s.min_flavors) >= 1 && Number(s.min_flavors) <= Number(s.max_flavors));
+  const patchProduct = async (patch: any) => {
+    setProducts(products.map((p: any) => (p.id === product.id ? { ...p, ...patch } : p)));
+    const { error } = await supabase.from('products').update(patch).eq('id', product.id);
+    if (error) notify('Error: ' + error.message);
+  };
+  const save = async () => {
+    if (!valid) return;
+    setSaving(true);
+    const variations = sizes.map(s => ({ label: s.label.trim(), price: Number(s.price), min_flavors: Math.max(1, Number(s.min_flavors)), max_flavors: Math.max(1, Number(s.max_flavors)) }));
+    const price = Math.min(...variations.map(v => v.price));
+    const { error } = await supabase.from('products').update({ variations, price }).eq('id', product.id);
+    setSaving(false);
+    if (error) return notify('Error: ' + error.message);
+    setProducts(products.map((p: any) => (p.id === product.id ? { ...p, variations, price } : p)));
+  };
+  const ask = () => { if (!confirm) { setConfirm(true); setTimeout(() => setConfirm(false), 4000); return; } onRemove(product); };
+
+  return (
+    <div className={`${cardCls} p-5`}>
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div className="flex-1 min-w-[200px]">
+          <input defaultValue={product.name} onBlur={e => { const v = e.target.value.trim(); if (v && v !== product.name) patchProduct({ name: v }); }} className="w-full bg-transparent font-extrabold text-gray-900 text-base outline-none focus:underline" aria-label="Nombre del armador" />
+          <p className="text-xs text-gray-500 font-medium mt-0.5">Tamaños, precio y cuántos sabores puede elegir el cliente en cada uno.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <select value={product.ice_channel || 'both'} onChange={e => patchProduct({ ice_channel: e.target.value })} className="text-xs font-bold bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 outline-none" aria-label="Dónde se muestra">
+            {CHANNELS.map(c => <option key={c.v} value={c.v}>{c.label}</option>)}
+          </select>
+          <button onClick={save} disabled={!valid || saving} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-fresco text-white text-sm font-bold disabled:opacity-40 hover:bg-[#17A06D] transition">
+            {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />} Guardar
+          </button>
+        </div>
+      </div>
+      <div className="hidden sm:grid grid-cols-[1.2fr_1fr_.7fr_.7fr_32px] gap-2 px-1 mb-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
+        <span>Tamaño</span><span>Precio</span><span>Mín. sabores</span><span>Máx. sabores</span><span />
+      </div>
+      <div className="space-y-2">
+        {sizes.map((s, i) => (
+          <div key={i} className="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_.7fr_.7fr_32px] gap-2 items-center">
+            <input className={`${inputCls} col-span-2 sm:col-span-1`} placeholder="Ej: ½ kg" value={s.label} onChange={e => setSize(i, { label: e.target.value })} />
+            <input className={inputCls} type="number" inputMode="numeric" min={0} placeholder="Precio $" value={s.price} onChange={e => setSize(i, { price: e.target.value })} />
+            <input className={inputCls} type="number" inputMode="numeric" min={1} placeholder="Mín" value={s.min_flavors} onChange={e => setSize(i, { min_flavors: e.target.value })} />
+            <input className={inputCls} type="number" inputMode="numeric" min={1} placeholder="Máx" value={s.max_flavors} onChange={e => setSize(i, { max_flavors: e.target.value })} />
+            <button aria-label="Quitar tamaño" disabled={sizes.length === 1} onClick={() => setSizes(sizes.filter((_, j) => j !== i))} className="p-1.5 text-gray-400 hover:text-alert disabled:opacity-30 justify-self-end"><Trash2 size={16} /></button>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between">
+        <button onClick={() => setSizes([...sizes, { label: '', price: '', min_flavors: 1, max_flavors: 3 }])} className="inline-flex items-center gap-1.5 text-sm font-bold text-fresco hover:underline"><Plus size={15} /> Agregar tamaño</button>
+        <button onClick={ask} className={`text-xs font-bold px-3 py-1.5 rounded-xl transition ${confirm ? 'bg-alert text-white' : 'text-gray-400 hover:text-alert'}`}>{confirm ? '¿Eliminar este armador?' : 'Eliminar'}</button>
+      </div>
+      {!valid && <p className="mt-3 text-[11px] font-semibold text-amber-600 flex items-center gap-1.5"><Info size={13} /> Cada tamaño necesita nombre, precio y un mínimo menor o igual al máximo.</p>}
+      <p className="mt-3 text-[11px] text-gray-400 font-medium">El cliente puede repetir un sabor. Si elige uno solo, se le pide confirmar antes de agregar.</p>
+    </div>
+  );
+}
+
 export default function IceCreamPanel({ supabase, restaurantId, products, setProducts, extras, setExtras }: Props) {
   // Sin notificaciones flotantes: solo los errores se muestran, en un cartel dentro del panel.
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const notify = (m: string) => setErrorMsg(/error|no se pudo|pesada|ya existe|ya existen/i.test(m) ? m : null);
-  const ice = useMemo(() => products.find(isIceCreamProduct) || null, [products]);
-  const [sizes, setSizes] = useState<Size[]>(DEFAULT_SIZES);
-  const [savingSizes, setSavingSizes] = useState(false);
+  const ices = useMemo(() => products.filter(p => p.menu_kind === 'helado' && isIceCreamProduct(p)), [products]);
+  const ice = ices[0] || null;
+  const iceIds = ices.map(p => p.id).join(',');
   const [creating, setCreating] = useState(false);
   const [linked, setLinked] = useState<Set<string>>(new Set());
   const [emptyCats, setEmptyCats] = useState<string[]>([]);
@@ -43,7 +123,6 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
   const [bulk, setBulk] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(true);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
 
   const uploadPhoto = async (id: string, file?: File) => {
@@ -59,34 +138,25 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
     } catch { notify('No se pudo subir la foto'); } finally { setUploadingId(null); }
   };
 
-  // Deshacer: borra el helado, sus tamaños y sus sabores (los otros productos no se tocan).
-  const removeIce = async () => {
-    if (!ice) return;
-    if (!confirmRemove) { setConfirmRemove(true); setTimeout(() => setConfirmRemove(false), 4000); return; }
+  // Quita un armador. Si era el último, también se borran los sabores.
+  const removeArmador = async (p: any) => {
     setBusy(true);
-    const ids = flavors.map(f => f.id);
-    await supabase.from('product_extras').delete().eq('product_id', ice.id);
+    const last = ices.length === 1;
+    const ids = last ? flavors.map(f => f.id) : [];
+    await supabase.from('product_extras').delete().eq('product_id', p.id);
     if (ids.length) await supabase.from('extras').delete().in('id', ids);
-    const { error } = await supabase.from('products').delete().eq('id', ice.id);
-    setBusy(false); setConfirmRemove(false);
+    const { error } = await supabase.from('products').delete().eq('id', p.id);
+    setBusy(false);
     if (error) return notify('Error: ' + error.message);
-    setProducts(products.filter(p => p.id !== ice.id));
-    setExtras(extras.filter(e => !ids.includes(e.id)));
-    setLinked(new Set()); setEmptyCats([]);
-    notify('Helado eliminado');
+    setProducts(products.filter(x => x.id !== p.id));
+    if (last) { setExtras(extras.filter(e => !ids.includes(e.id))); setLinked(new Set()); setEmptyCats([]); }
   };
 
   useEffect(() => {
-    if (ice) setSizes((ice.variations || []).map((v: any) => ({
-      label: v.label || '', price: v.price ?? '', min_flavors: v.min_flavors ?? 1, max_flavors: v.max_flavors ?? 1,
-    })));
-  }, [ice?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
     if (!ice) return;
-    supabase.from('product_extras').select('extra_id').eq('product_id', ice.id)
+    supabase.from('product_extras').select('extra_id').in('product_id', iceIds.split(','))
       .then(({ data }: any) => setLinked(new Set((data || []).map((r: any) => String(r.extra_id)))));
-  }, [ice?.id, supabase]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [iceIds, supabase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flavors = extras.filter(e => linked.has(String(e.id)));
   const groups = useMemo(() => {
@@ -107,37 +177,24 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
     return (nc?.id as string) || null;
   };
 
-  const createIce = async () => {
+  const createArmador = async (kind: 'kilo' | 'cup') => {
     setCreating(true);
     try {
       const categoryId = await ensureCategory();
+      const sizes = kind === 'kilo' ? DEFAULT_SIZES : CUP_SIZES;
       const { data, error } = await supabase.from('products').insert({
-        restaurant_id: restaurantId, name: 'Helado', description: 'Elegí el tamaño y tus sabores favoritos.',
-        price: 0, sale_type: 'peso', category_id: categoryId, menu_kind: 'helado',
-        variations: DEFAULT_SIZES.map(s => ({ ...s, price: 0 })),
+        restaurant_id: restaurantId,
+        name: kind === 'kilo' ? 'Helado' : 'Cucurucho',
+        description: kind === 'kilo' ? 'Elegí el tamaño y tus sabores favoritos.' : 'Elegí cuántas bochas y tus sabores.',
+        price: 0, sale_type: 'peso', category_id: categoryId, menu_kind: 'helado', ice_channel: 'both',
+        variations: sizes.map(s => ({ ...s, price: 0 })),
       }).select().single();
       if (error) throw error;
+      // Los sabores ya cargados quedan disponibles también en el nuevo armador.
+      const ids = Array.from(linked);
+      if (ids.length) await supabase.from('product_extras').insert(ids.map(extra_id => ({ product_id: data.id, extra_id })));
       setProducts([data, ...products]);
-      notify('Helado creado. Completá los precios de cada tamaño.');
     } catch (e: any) { notify('Error: ' + e.message); } finally { setCreating(false); }
-  };
-
-  /* ---------- tamaños ---------- */
-  const setSize = (i: number, patch: Partial<Size>) => setSizes(sizes.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const sizesValid = sizes.length > 0 && sizes.every(s => s.label.trim() && Number(s.price) > 0 && Number(s.max_flavors) >= 1 && Number(s.min_flavors) >= 1 && Number(s.min_flavors) <= Number(s.max_flavors));
-  const saveSizes = async () => {
-    if (!ice || !sizesValid) return;
-    setSavingSizes(true);
-    const variations = sizes.map(s => ({
-      label: s.label.trim(), price: Number(s.price),
-      min_flavors: Math.max(1, Number(s.min_flavors)), max_flavors: Math.max(1, Number(s.max_flavors)),
-    }));
-    const price = Math.min(...variations.map(v => v.price));
-    const { error } = await supabase.from('products').update({ variations, price }).eq('id', ice.id);
-    setSavingSizes(false);
-    if (error) return notify('Error: ' + error.message);
-    setProducts(products.map(p => (p.id === ice.id ? { ...p, variations, price } : p)));
-    notify('Tamaños guardados');
   };
 
   /* ---------- sabores ---------- */
@@ -152,7 +209,7 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
       .insert(fresh.map(name => ({ restaurant_id: restaurantId, name, price: 0, is_available: true, category: cat })))
       .select();
     if (error || !data) { setBusy(false); return notify('Error: ' + (error?.message || 'no se pudo guardar')); }
-    const { error: e2 } = await supabase.from('product_extras').insert(data.map((x: any) => ({ product_id: ice.id, extra_id: x.id })));
+    const { error: e2 } = await supabase.from('product_extras').insert(data.flatMap((x: any) => ices.map(p => ({ product_id: p.id, extra_id: x.id }))));
     setBusy(false);
     if (e2) return notify('Error al vincular: ' + e2.message);
     setExtras([...extras, ...data]);
@@ -197,65 +254,53 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
   const card = 'bg-white border border-gray-200 rounded-2xl shadow-sm';
   const input = 'w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-none focus:border-fresco focus:bg-white transition';
 
+  const errorBanner = errorMsg ? (
+
+        <div role="alert" className="flex items-start gap-2 px-4 py-3 rounded-2xl bg-red-50 border border-red-100 text-xs font-semibold text-red-700">
+          <span className="flex-1">{errorMsg}</span>
+          <button aria-label="Cerrar" onClick={() => setErrorMsg(null)} className="shrink-0 text-red-400 hover:text-red-600"><X size={14} /></button>
+        </div>
+  ) : null;
+
   if (!ice) {
     return (
+      <div className="space-y-4">
+      {errorBanner}
       <div className={`${card} p-8 text-center`}>
         <div className="mx-auto w-14 h-14 rounded-2xl bg-[#E8F7F1] text-fresco flex items-center justify-center mb-4"><IceCream size={28} /></div>
         <h2 className="text-xl font-extrabold text-gray-900">Armá tu helado por kilo</h2>
         <p className="text-sm text-gray-500 font-medium mt-2 max-w-md mx-auto">
           Definí los tamaños (¼, ½, 1 kg), cuántos sabores puede elegir el cliente en cada uno, y cargá tus sabores por categoría.
         </p>
-        <button onClick={createIce} disabled={creating} className="mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-fresco text-white font-bold hover:bg-[#17A06D] transition disabled:opacity-60">
+        <button onClick={() => createArmador('kilo')} disabled={creating} className="mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-fresco text-white font-bold hover:bg-[#17A06D] transition disabled:opacity-60">
           {creating ? <Loader2 className="animate-spin" size={18} /> : <Plus size={18} />} Crear mi helado
         </button>
+      </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-5">
-      {errorMsg && (
-        <div role="alert" className="flex items-start gap-2 px-4 py-3 rounded-2xl bg-red-50 border border-red-100 text-xs font-semibold text-red-700">
-          <span className="flex-1">{errorMsg}</span>
-          <button aria-label="Cerrar" onClick={() => setErrorMsg(null)} className="shrink-0 text-red-400 hover:text-red-600"><X size={14} /></button>
-        </div>
-      )}
+      {errorBanner}
       <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between px-1">
         <span className="flex items-center gap-2 text-lg font-extrabold text-gray-900">
-          <span className="p-2 bg-[#E8F7F1] text-fresco rounded-lg"><IceCream size={18} /></span> Helado por kilo
+          <span className="p-2 bg-[#E8F7F1] text-fresco rounded-lg"><IceCream size={18} /></span> Helado
         </span>
         <ChevronDown size={18} className={`text-gray-400 transition ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (<>
-        {/* TAMAÑOS */}
-        <div className={`${card} p-5`}>
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div>
-              <h3 className="font-extrabold text-gray-900">Tamaños</h3>
-              <p className="text-xs text-gray-500 font-medium mt-0.5">Precio y cantidad de sabores que puede elegir el cliente en cada tamaño.</p>
-            </div>
-            <button onClick={saveSizes} disabled={!sizesValid || savingSizes} className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-fresco text-white text-sm font-bold disabled:opacity-40 hover:bg-[#17A06D] transition">
-              {savingSizes ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />} Guardar
-            </button>
-          </div>
-          <div className="hidden sm:grid grid-cols-[1.2fr_1fr_.7fr_.7fr_32px] gap-2 px-1 mb-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
-            <span>Tamaño</span><span>Precio</span><span>Mín. sabores</span><span>Máx. sabores</span><span />
-          </div>
-          <div className="space-y-2">
-            {sizes.map((s, i) => (
-              <div key={i} className="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_.7fr_.7fr_32px] gap-2 items-center">
-                <input className={`${input} col-span-2 sm:col-span-1`} placeholder="Ej: ½ kg" value={s.label} onChange={e => setSize(i, { label: e.target.value })} />
-                <input className={input} type="number" inputMode="numeric" min={0} placeholder="Precio $" value={s.price} onChange={e => setSize(i, { price: e.target.value })} />
-                <input className={input} type="number" inputMode="numeric" min={1} placeholder="Mín" value={s.min_flavors} onChange={e => setSize(i, { min_flavors: e.target.value })} />
-                <input className={input} type="number" inputMode="numeric" min={1} placeholder="Máx" value={s.max_flavors} onChange={e => setSize(i, { max_flavors: e.target.value })} />
-                <button aria-label="Quitar tamaño" disabled={sizes.length === 1} onClick={() => setSizes(sizes.filter((_, j) => j !== i))} className="p-1.5 text-gray-400 hover:text-alert disabled:opacity-30 justify-self-end"><Trash2 size={16} /></button>
-              </div>
-            ))}
-          </div>
-          <button onClick={() => setSizes([...sizes, { label: '', price: '', min_flavors: 1, max_flavors: 3 }])} className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-fresco hover:underline"><Plus size={15} /> Agregar tamaño</button>
-          {!sizesValid && <p className="mt-3 text-[11px] font-semibold text-amber-600 flex items-center gap-1.5"><Info size={13} /> Cada tamaño necesita nombre, precio y un mínimo menor o igual al máximo.</p>}
-          <p className="mt-3 text-[11px] text-gray-400 font-medium">El cliente puede repetir un sabor. Si elige uno solo, se le pide confirmar antes de agregar.</p>
+        {ices.map(p => (
+          <ArmadorCard key={p.id} product={p} supabase={supabase} products={products} setProducts={setProducts} notify={notify} onRemove={removeArmador} />
+        ))}
+        <div className="flex flex-wrap items-center gap-3 px-1">
+          {!ices.some(p => /cucurucho|vaso|bocha/i.test(p.name)) && (
+            <button onClick={() => createArmador('cup')} disabled={creating} className="inline-flex items-center gap-1.5 text-sm font-bold text-fresco hover:underline disabled:opacity-50"><Plus size={15} /> Agregar cucurucho / vasito por bochas</button>
+          )}
+          {!ices.some(p => /kilo|helado/i.test(p.name) && !/cucurucho/i.test(p.name)) && (
+            <button onClick={() => createArmador('kilo')} disabled={creating} className="inline-flex items-center gap-1.5 text-sm font-bold text-fresco hover:underline disabled:opacity-50"><Plus size={15} /> Agregar helado por kilo</button>
+          )}
         </div>
 
         {/* SABORES */}
@@ -327,11 +372,6 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
               </div>
             ))}
           </div>
-        </div>
-        <div className="flex justify-end px-1">
-          <button onClick={removeIce} disabled={busy} className={`text-xs font-bold px-3 py-2 rounded-xl transition ${confirmRemove ? 'bg-alert text-white' : 'text-gray-400 hover:text-alert'}`}>
-            {confirmRemove ? 'Se borran tamaños y sabores. ¿Confirmás?' : 'Eliminar helado'}
-          </button>
         </div>
       </>)}
     </div>
