@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { Clock, Minus, Plus, Search, Store, AlertCircle } from 'lucide-react';
+import { Clock, Minus, Plus, Search, Store, AlertCircle, ChevronDown } from 'lucide-react';
 import CartFooter from '../../CartFooter';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
 import { getProductDisplayPrice } from '@/lib/productPricing';
@@ -50,13 +50,14 @@ const scoopColor = (name: string) => {
 
 function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed }: any) {
   const variations: any[] = product.variations || [];
-  const featured = variations.findIndex((v) => v.is_featured);
-  const [size, setSize] = useState(featured >= 0 ? featured : 0);
+  // Sin tamaño preseleccionado (en la galería sí, para que el mockup muestre los sabores).
+  const [size, setSize] = useState<number | null>(isMockup ? 0 : null);
+  const [cat, setCat] = useState('');
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [search, setSearch] = useState('');
   const [confirmOne, setConfirmOne] = useState(false);
-  const v = variations[size];
-  const { min, max } = sizeLimits(v);
+  const v = size !== null ? variations[size] : null;
+  const { min, max } = v ? sizeLimits(v) : { min: 1, max: 0 };
   const total = sumCounts(counts);
   const picked = Object.keys(counts).filter((k) => counts[k] > 0);
   const ok = total >= min;
@@ -69,16 +70,19 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
       .filter((f: any) => !q || (f.name || '').toLowerCase().includes(q))
       .forEach((f: any) => {
         const k = (f.category || '').trim() || 'Sabores';
+        if (cat && k !== cat) return;
         map.set(k, [...(map.get(k) || []), f]);
       });
     return Array.from(map.entries());
-  }, [flavors, search]);
+  }, [flavors, search, cat]);
+  const catNames = useMemo(() => Array.from(new Set(flavors.map((f: any) => (f.category || '').trim() || 'Sabores'))) as string[], [flavors]);
 
   const add = () => {
     const extras = picked.map((id) => {
       const f = flavors.find((x: any) => String(x.id) === id);
       return { id, name: f?.name || '', price: 0, quantity: counts[id] };
     });
+    if (!v || size === null) return;
     onAddToCart({ ...product, id: `${product.id}-${size}`, name: `${product.name} (${v.label})`, price: Number(v.price) }, 1, extras);
     setCounts({}); setConfirmOne(false); setSearch('');
   };
@@ -134,6 +138,8 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
         })}
       </div>
 
+      {v ? (
+        <>
       <div className="flex items-baseline justify-between mb-1">
         <p className="text-[11px] font-black uppercase tracking-widest" style={{ color: T.muted }}>2 · Elegí los sabores</p>
         <span className="font-black text-sm" style={{ color: T.grid ? T.accent : T.name }}>{total} de {max}</span>
@@ -144,6 +150,20 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
       <p className="text-xs mb-3" style={{ color: T.muted }}>
         {min === max ? `Elegí ${max} sabor${max > 1 ? 'es' : ''}.` : `Elegí de ${min} a ${max} sabores.`} Podés repetir el mismo.
       </p>
+
+      {catNames.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-1 mb-3 -mx-1 px-1" style={{ scrollbarWidth: 'none' }}>
+          {['', ...catNames].map((c) => {
+            const on = cat === c;
+            return (
+              <button key={c || 'todos'} onClick={() => setCat(c)} className="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-black border-2 transition-all active:scale-95"
+                style={{ borderColor: on ? T.accent : T.line, background: on ? (T.grid ? T.accent : T.soft) : 'transparent', color: on ? (T.grid ? '#1D2A12' : T.name) : T.muted }}>
+                {c || 'Todos'}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {flavors.length > 8 && (
         <div className="relative mb-3">
@@ -201,6 +221,11 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
         {ok ? `Agregar · ${v.label} · ${money(Number(v.price))}` : `Elegí al menos ${min} sabor${min > 1 ? 'es' : ''}`}
       </button>
 
+        </>
+      ) : (
+        <p className="text-xs font-semibold text-center py-3" style={{ color: T.muted }}>Elegí un tamaño para ver los sabores.</p>
+      )}
+
       {confirmOne && lone && (
         <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center">
           <div className="absolute inset-0 bg-black/55" onClick={() => setConfirmOne(false)} />
@@ -221,6 +246,8 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
   const T = themeFor(variant, restaurant);
   const [closed, setClosed] = useState(false);
   const [pick, setPick] = useState<any>(null);
+  // En la mesa (QR) el cliente está en el local: el resto del menú arranca abierto.
+  const [menuOpen, setMenuOpen] = useState(!!mesaLabel);
   const hasSizes = (p: any) => p.sale_type === 'peso' && Array.isArray(p.variations) && p.variations.length > 0;
   const addSized = (p: any, v: any, idx: number) => {
     onAddToCart({ ...p, id: `${p.id}-${idx}`, name: `${p.name} (${v.label})`, price: Number(v.price) }, 1, []);
@@ -275,10 +302,13 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
           </div>
         )}
 
-        {builders.map((p: any) => (
-          <Builder key={p.id} product={p} T={T} flavors={flavorsOf(p, fetchedExtras)} isOpen={isOpen} isMockup={isMockup} onAddToCart={onAddToCart} onClosed={() => setClosed(true)} />
-        ))}
-
+        {otherGroups.length > 0 && (
+          <section className="px-5 mt-5">
+            <button onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className="w-full flex items-center justify-between px-4 h-14 rounded-2xl border active:scale-[0.99] transition-all" style={{ background: T.card, borderColor: T.cardBorder, color: T.text }}>
+              <span className="font-black text-[15px]">Resto del menú <span className="font-bold opacity-60">· {others.length}</span></span>
+              <ChevronDown size={18} className={`transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {menuOpen && <div className="pt-4 -mx-5">
         {otherGroups.map(([title, list]) => (
           <section key={title} className="px-5 mt-2 mb-4">
             <h2 className="font-black text-lg mb-3" style={{ color: T.text }}>{title}</h2>
@@ -304,6 +334,14 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
             </div>
           </section>
         ))}
+            </div>}
+          </section>
+        )}
+
+        {builders.map((p: any) => (
+          <Builder key={p.id} product={p} T={T} flavors={flavorsOf(p, fetchedExtras)} isOpen={isOpen} isMockup={isMockup} onAddToCart={onAddToCart} onClosed={() => setClosed(true)} />
+        ))}
+
 
         {pick && (
           <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center">
