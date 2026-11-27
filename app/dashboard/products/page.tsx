@@ -18,7 +18,7 @@ export default function ProductsPage() {
   const router = useRouter(); 
   const [loading, setLoading] = useState(true);
   
-  const templatesSinFoto = ['minimal', 'classic', 'elegant', 'pop', 'bistro', 'icecream'];
+  const templatesSinFoto = ['minimal', 'classic', 'elegant', 'pop', 'bistro'];
   // Plantillas cuya UI soporta imagen de banner por categoría
   const CATEGORY_IMAGE_TEMPLATES = ['carta'];
   const [products, setProducts] = useState<any[]>([]);
@@ -607,10 +607,7 @@ const maxProds = maxProductsForPlan(currentPlan);
 
        {/* --- BARRA DE HERRAMIENTAS Y BÚSQUEDA --- */}
       <div className="mt-8 flex flex-col gap-6">
-       {/* --- PANEL HELADERÍA (Soft Premium / Visual Grid) --- */}
-{activeTab === 'products' && restaurantId && ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
-{isIce && activeTab === 'products' && (<div className="mt-8"><h2 className="text-lg font-extrabold text-gray-900">Otros productos</h2><p className="text-xs text-gray-500 font-medium mt-0.5">Cucuruchos, vasitos, tortas, cafetería, bebidas: todo lo que no es helado por kilo.</p></div>)}
-{activeTab === 'products' && (
+       {activeTab === 'products' && (
     <div className="flex flex-wrap items-center justify-between gap-4 animate-in fade-in duration-300">
         <div className="relative flex-1 max-w-xl flex items-center gap-3">
             
@@ -899,7 +896,10 @@ const maxProds = maxProductsForPlan(currentPlan);
     </div>
 )}
      
-            {activeTab === 'extras' && (
+            {/* --- PANEL HELADERÍA: debajo de los productos --- */}
+{activeTab === 'products' && restaurantId && ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '') && (<div className="mt-10"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
+
+{activeTab === 'extras' && (
                 <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
                     <div className="p-6 border-b bg-gray-50">
                         <h3 className="font-bold text-gray-900">Mis Adicionales</h3>
