@@ -39,6 +39,7 @@ import { mapBioResponse, mapMenuResponse } from "@/lib/publicMenu";
 import MarketProTemplate from "@/components/templates/MarketProTemplate";
 import AlternaPro from "@/components/templates/AlternaPro";
 import UrbanoDark from "@/components/templates/UrbanoDark";
+import HeladeriaGrid from "@/components/templates/HeladeriaGrid";
 import HeladeriaSoft from "@/components/templates/HeladeriaSoft";
 import VisualGrid from "@/components/templates/VisualGrid";
 import BioModern from "@/components/templates/bio/BioModern";
@@ -1645,6 +1646,25 @@ case "spotlight":
           <HeladeriaSoft
             restaurant={restaurant}
             products={iceCreamProducts}
+            categories={restaurant.categories || []}
+            fetchedExtras={restaurant.fetched_extras || []}
+            isOpen={isOpen}
+            mesaLabel={mesaLabel}
+            setShowInfo={setShowInfo}
+            onAddToCart={(product: any, qty: number = 1, extras: any[] = []) => {
+              addItem(product, qty, extras);
+              mostrarAviso("✅ Producto agregado");
+            }}
+            isMockup={false}
+          />
+        );
+      }
+      case "icecream-grid": {
+        const iceGridProducts = restaurant.fetched_products || [];
+        return (
+          <HeladeriaGrid
+            restaurant={restaurant}
+            products={iceGridProducts}
             categories={restaurant.categories || []}
             fetchedExtras={restaurant.fetched_extras || []}
             isOpen={isOpen}

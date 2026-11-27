@@ -271,7 +271,7 @@ export function productsForPlan(rawProducts: any[] | null | undefined, planType:
 // Menú: { ...local, categories (con sus products), fetched_products, fetched_extras, page_type: 'menu' }
 export function mapMenuResponse(resp: { restaurant: any; categories?: any[] | null; planType?: string | null }, rawProducts: any[] | null | undefined, allExtras: any[] | null | undefined): any {
   // Carta de heladería y carta de gastronomía conviven en la base: cada plantilla muestra solo la suya.
-  const isIce = ['icecream-v1', 'visualgrid'].includes(resp.restaurant?.template_id);
+  const isIce = ['icecream-v1', 'icecream-grid'].includes(resp.restaurant?.template_id);
   const products = productsForPlan(rawProducts, resp.planType ?? resp.restaurant?.subscription_plan)
     .filter((p: any) => (p.menu_kind === 'helado') === isIce);
   const categoriesWithProducts = (resp.categories || []).filter((cat: any) => (cat.menu_kind === 'helado') === isIce).map((cat: any) => ({

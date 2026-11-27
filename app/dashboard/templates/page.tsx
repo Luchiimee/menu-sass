@@ -13,6 +13,7 @@ import MinimalWhite from '@/components/templates/MinimalWhite';
 import VisualGrid from '@/components/templates/VisualGrid';
 import SpotlightHero from '@/components/templates/SpotlightHero';
 import HeladeriaSoft from '@/components/templates/HeladeriaSoft';
+import HeladeriaGrid from '@/components/templates/HeladeriaGrid';
 import MarketProTemplate from '@/components/templates/MarketProTemplate';
 import AlternaPro from '@/components/templates/AlternaPro';
 import Carta from '@/components/templates/Carta';
@@ -170,6 +171,11 @@ pop: {
     search_bg_color: '#f3f4f6',
     search_icon_color: '#9ca3af'
   },
+  'icecream-grid': { 
+    theme: '#A8C686', bg: '#1D1411', card: '#2A1D18', text: '#FFF4E6', desc: '#B9A898',
+    card_name: '#FFF4E6', card_desc: '#B9A898', card_price: '#A8C686',
+    btn_bg: '#A8C686', btn_text: '#1D1411', promo: '#2A1D18', promo_text: '#A8C686', banner: false
+  },
   'icecream-v1': { 
     theme: '#6366f1',        // Indigo moderno
     bg: '#f8fafc',           // Blanco Slate muy limpio
@@ -311,9 +317,18 @@ const PREVIEW_MOCK: Record<string, any> = {
     categories: [{ id: 'pm1', name: 'Comida' }, { id: 'pm2', name: 'Bebidas' }],
   },
   visualgrid: {
+    restaurant: { name: 'Osaka Sushi', description: 'Cocina Nikkei', theme_color: '#ea580c', bg_color: '#1a1a1a', text_color: '#ffffff', show_promo: false },
+    products: [
+      { id: 'v1', name: 'Niguiri', price: 12500, image_url: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=300&q=80', category_id: 'pv1' },
+      { id: 'v2', name: 'California Roll', price: 14000, image_url: 'https://images.unsplash.com/photo-1611143669185-af224c5e3252?w=300&q=80', category_id: 'pv1' },
+      { id: 'v3', name: 'Spicy Tuna', price: 15000, image_url: 'https://images.unsplash.com/photo-1617196034183-421b4040ed20?w=300&q=80', category_id: 'pv1' },
+    ],
+    categories: [{ id: 'pv1', name: 'Rolls' }],
+  },
+  'icecream-grid': {
     restaurant: { name: 'Gelato Nonna', description: 'Heladería artesanal', theme_color: '#A8C686', bg_color: '#1D1411', text_color: '#FFF4E6', show_promo: true, promo_message: 'Los miércoles, 2x1 en cucuruchos' },
     products: [
-      { id: 'vh1', name: 'Helado', description: 'Elegí el tamaño y tus sabores.', price: 6500, sale_type: 'peso', variations: ICE_SIZES },
+      { id: 'h1', name: 'Helado', description: 'Elegí el tamaño y tus sabores.', price: 6500, sale_type: 'peso', variations: ICE_SIZES },
       { id: 'vh2', name: 'Cucurucho', description: 'Hasta 2 sabores.', price: 3800, category_id: 'pv1' },
       { id: 'vh4', name: 'Café con leche', description: 'Para tomar en el local.', price: 2800, category_id: 'pv2' },
       { id: 'vh3', name: 'Torta helada', description: 'Para 8 porciones.', price: 18500, category_id: 'pv1' },
@@ -390,8 +405,9 @@ function renderRealTemplate(id: string, isOpen: boolean) {
     case 'classic':     return <ClassicDelivery    restaurant={m.classic.restaurant}     products={m.classic.products}     categories={m.classic.categories}     fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'urban':       return <UrbanoDark         restaurant={m.urban.restaurant}       products={m.urban.products}       categories={m.urban.categories}       fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'minimal':     return <MinimalWhite       restaurant={m.minimal.restaurant}     products={m.minimal.products}     categories={m.minimal.categories}     fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
-    case 'visualgrid':  return <VisualGrid         restaurant={m.visualgrid.restaurant}  products={m.visualgrid.products}  categories={m.visualgrid.categories}  fetchedExtras={ICE_FLAVORS} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
+    case 'visualgrid':  return <VisualGrid         restaurant={m.visualgrid.restaurant}  products={m.visualgrid.products}  categories={m.visualgrid.categories}  fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'spotlight':   return <SpotlightHero      restaurant={m.spotlight.restaurant}   products={m.spotlight.products}   categories={m.spotlight.categories}   fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
+    case 'icecream-grid': return <HeladeriaGrid     restaurant={m['icecream-grid'].restaurant} products={m['icecream-grid'].products} categories={m['icecream-grid'].categories} fetchedExtras={ICE_FLAVORS} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'icecream-v1':    return <HeladeriaSoft      restaurant={m.icecream.restaurant}    products={m.icecream.products} categories={m.icecream.categories} fetchedExtras={ICE_FLAVORS} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'marketpro':   return <MarketProTemplate  restaurant={m.marketpro.restaurant}   products={m.marketpro.products}   categories={m.marketpro.categories}   fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'alterna-pro': return <AlternaPro         restaurant={m['alterna-pro'].restaurant} products={m['alterna-pro'].products}                                  isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} setSelectedProduct={PREVIEW_NOOP} isMockup={true} />;
@@ -408,8 +424,9 @@ const TEMPLATES = [
   { id: 'classic',     name: 'Classic Delivery', type: 'classic',     category: 'basicas',   sale_type: 'unidad',           hasPhotos: false, businessCategory: 'delivery',     idealFor: 'Ideal para pizzería y delivery' },
   { id: 'urban',       name: 'Urbano Dark',       type: 'urban',       category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  businessCategory: 'delivery',     idealFor: 'Ideal para hamburguesería y street food' },
   { id: 'minimal',     name: 'Minimalista',       type: 'minimal',     category: 'basicas',   sale_type: 'unidad',           hasPhotos: false, businessCategory: 'elegante',     idealFor: 'Ideal para cafetería y panadería' },
-  { id: 'visualgrid',  name: 'Visual Grid',       type: 'visualgrid',  category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'heladeria',    idealFor: 'Heladería: armá tu helado por kilo con fotos y sabores' },
+  { id: 'visualgrid',  name: 'Visual Grid',       type: 'visualgrid',  category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'heladeria',    idealFor: 'Ideal para heladería y negocios visuales' },
   { id: 'spotlight',   name: 'Spotlight Hero',    type: 'spotlight',   category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'restaurante',  idealFor: 'Ideal para restaurante con menú destacado' },
+  { id: 'icecream-grid', name: 'Gelato',           type: 'icecream',    category: 'basicas',   sale_type: 'peso',             hasPhotos: true,  premium: true, businessCategory: 'heladeria',    idealFor: 'Heladería: armá tu helado por kilo, con fotos de sabores' },
   { id: 'icecream-v1', name: 'Soft Premium',      type: 'icecream',    category: 'basicas',   sale_type: 'peso',             hasPhotos: false, premium: true, businessCategory: 'heladeria',    idealFor: 'Heladería: armá tu helado por kilo, elegí sabores' },
   { id: 'marketpro',   name: 'Market Pro',        type: 'marketpro',   category: 'completas', sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'kiosco',       idealFor: 'Ideal para kiosco y despensa' },
   { id: 'alterna-pro', name: 'Alterna Pro',       type: 'alterna-pro', category: 'completas', sale_type: ['unidad', 'peso'], hasPhotos: true,  premium: true, businessCategory: 'elegante',     idealFor: 'Ideal para carta compleja y mercado', featured: true },
@@ -552,6 +569,7 @@ const finalTemplates = TEMPLATES.filter(t =>
             t.id === 'visualgrid'  ? 0.62 :
             t.id === 'spotlight'   ? 0.80 :
             t.id === 'icecream-v1' ? 0.76 :
+            t.id === 'icecream-grid' ? 0.76 :
             t.id === 'marketpro'   ? 0.63 :
             t.id === 'alterna-pro' ? 0.75 :
             t.id === 'carta'       ? 0.77 :

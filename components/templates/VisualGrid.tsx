@@ -7,10 +7,8 @@ import { useCart } from "@/context/CartContext";
 import { getProductDisplayPrice } from "@/lib/productPricing";
 import { getOptimizedImageUrl } from "@/lib/imageUtils";
 import { getContrastColor, pickReadableColor } from "@/lib/colorUtils";
-import IceCreamMenu from "./ice/IceCreamMenu";
-import { hasIceCream } from "./ice/iceCream";
 
-function VisualGridLegacy({ restaurant, products, categories, fetchedExtras, isOpen, setShowInfo, onAddToCart, isMockup, mesaLabel = null }: any) {
+export default function VisualGrid({ restaurant, products, categories, fetchedExtras, isOpen, setShowInfo, onAddToCart, isMockup, mesaLabel = null }: any) {
   const [activeId, setActiveId] = useState<any>(null);
   const [showClosedModal, setShowClosedModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -248,9 +246,4 @@ function VisualGridLegacy({ restaurant, products, categories, fetchedExtras, isO
       )}
     </div>
   );
-}
-// Si el local carga un "Helado" por tamaños y sabores, se muestra el diseño de heladería en grilla;
-// si no, queda la grilla de productos con fotos de siempre.
-export default function VisualGrid(props: any) {
-  return hasIceCream(props.products) ? <IceCreamMenu variant="grid" {...props} /> : <VisualGridLegacy {...props} />;
 }

@@ -25,10 +25,13 @@ interface Props {
   setProducts: (p: any[]) => void;
   extras: any[];
   setExtras: (e: any[]) => void;
-  notify: (msg: string) => void;
+  notify?: (msg: string) => void;
 }
 
-export default function IceCreamPanel({ supabase, restaurantId, products, setProducts, extras, setExtras, notify }: Props) {
+export default function IceCreamPanel({ supabase, restaurantId, products, setProducts, extras, setExtras }: Props) {
+  // Sin notificaciones flotantes: solo los errores se muestran, en un cartel dentro del panel.
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const notify = (m: string) => setErrorMsg(/error|no se pudo|pesada|ya existe|ya existen/i.test(m) ? m : null);
   const ice = useMemo(() => products.find(isIceCreamProduct) || null, [products]);
   const [sizes, setSizes] = useState<Size[]>(DEFAULT_SIZES);
   const [savingSizes, setSavingSizes] = useState(false);
@@ -211,6 +214,12 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
 
   return (
     <div className="space-y-5">
+      {errorMsg && (
+        <div role="alert" className="flex items-start gap-2 px-4 py-3 rounded-2xl bg-red-50 border border-red-100 text-xs font-semibold text-red-700">
+          <span className="flex-1">{errorMsg}</span>
+          <button aria-label="Cerrar" onClick={() => setErrorMsg(null)} className="shrink-0 text-red-400 hover:text-red-600"><X size={14} /></button>
+        </div>
+      )}
       <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between px-1">
         <span className="flex items-center gap-2 text-lg font-extrabold text-gray-900">
           <span className="p-2 bg-[#E8F7F1] text-fresco rounded-lg"><IceCream size={18} /></span> Helado por kilo

@@ -43,6 +43,7 @@ const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false); 
   const [showExtraModal, setShowExtraModal] = useState(false); 
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showHiddenInfo, setShowHiddenInfo] = useState(false);
   const [exporting, setExporting] = useState(false);
   
   const [saving, setSaving] = useState(false);
@@ -527,7 +528,7 @@ if (loading) return (
   </div>
 );
 // Heladería y gastronomía tienen cartas separadas: al cambiar de plantilla las otras quedan guardadas pero ocultas.
-const isIce = ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '');
+const isIce = ['icecream-v1', 'icecream-grid'].includes(selectedTemplate || '');
 const listProducts = isIce ? products.filter((p: any) => p.menu_kind === 'helado' && !isIceCreamProduct(p)) : products.filter((p: any) => p.menu_kind !== 'helado');
 const hiddenProducts = products.filter((p: any) => (p.menu_kind === 'helado') !== isIce);
 
@@ -717,7 +718,7 @@ const maxProds = maxProductsForPlan(currentPlan);
 
 
 {/* --- PANEL HELADERÍA: antes del resto del menú --- */}
-{activeTab === 'products' && restaurantId && ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
+{activeTab === 'products' && restaurantId && ['icecream-v1', 'icecream-grid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
 {isIce && activeTab === 'products' && listProducts.length > 0 && (<h3 className="mt-10 text-lg font-extrabold text-gray-900">Resto del menú</h3>)}
 {/* --- LISTADO DE PRODUCTOS CORREGIDO --- */}
 {activeTab === 'products' && (
@@ -903,6 +904,15 @@ const maxProds = maxProductsForPlan(currentPlan);
 )}
      
             
+{showHiddenInfo && (
+  <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40" onClick={() => setShowHiddenInfo(false)}>
+    <div className="relative w-full max-w-xs bg-white rounded-2xl shadow-2xl p-5" onClick={e => e.stopPropagation()}>
+      <button aria-label="Cerrar" onClick={() => setShowHiddenInfo(false)} className="absolute top-3 right-3 p-1 text-gray-400 hover:text-gray-700"><X size={16}/></button>
+      <p className="text-sm font-bold text-gray-900 pr-6">Producto de {isIce ? 'gastronomía' : 'heladería'}</p>
+      <p className="text-xs text-gray-500 font-medium mt-1.5 leading-relaxed">Con esta plantilla no se muestra ni se puede editar. Elegí una plantilla de {isIce ? 'gastronomía' : 'heladería'} para volver a usarlo.</p>
+    </div>
+  </div>
+)}
 {/* --- PRODUCTOS GUARDADOS DE OTRO RUBRO (grises, no editables) --- */}
 {activeTab === 'products' && hiddenProducts.length > 0 && (
   <div className="mt-10">
@@ -910,7 +920,7 @@ const maxProds = maxProductsForPlan(currentPlan);
     <p className="text-xs text-gray-400 font-medium mt-1 mb-4">No se muestran ni se pueden editar con esta plantilla. Vuelven cuando elijas una de {isIce ? 'gastronomía' : 'heladería'} en <Link href="/dashboard/templates" className="font-bold text-gray-500 hover:underline">Plantillas</Link>.</p>
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
       {hiddenProducts.map((p: any) => (
-        <button key={p.id} type="button" onClick={() => showToast(`Es un producto de ${isIce ? 'gastronomía' : 'heladería'}: con esta plantilla no se muestra ni se edita. Elegí otra plantilla para usarlo.`)} className="text-left bg-white border border-gray-200 rounded-2xl overflow-hidden opacity-45 grayscale cursor-not-allowed">
+        <button key={p.id} type="button" onClick={() => setShowHiddenInfo(true)} className="text-left bg-white border border-gray-200 rounded-2xl overflow-hidden opacity-45 grayscale cursor-not-allowed">
           {p.image_url && <img src={p.image_url} alt="" className="w-full aspect-[4/3] object-cover" />}
           <div className="p-3"><p className="text-sm font-bold text-gray-700 truncate">{p.name}</p><p className="text-xs font-bold text-gray-500">$ {p.price}</p></div>
         </button>

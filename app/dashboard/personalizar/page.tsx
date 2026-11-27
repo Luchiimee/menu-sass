@@ -26,6 +26,7 @@ import BistroChalk from '../../../components/templates/BistroChalk';
 import MarketProTemplate from '../../../components/templates/MarketProTemplate';
 import AlternaPro from '../../../components/templates/AlternaPro';
 import HeladeriaSoft from '../../../components/templates/HeladeriaSoft';
+import HeladeriaGrid from '../../../components/templates/HeladeriaGrid';
 import Carta from '../../../components/templates/Carta';
 import Argentina from '../../../components/templates/Argentina';
 import Portada from '../../../components/templates/Portada';
@@ -125,6 +126,7 @@ visualgrid: {
   elegant: { theme: '#D4AF37', bg: '#f9f5f0', text: '#333333', desc: '#777777', card_name: '#333333', card_color: '#f9f5f0', card_desc: '#888888', card_price: '#D4AF37', btn_bg: '#D4AF37', btn_text: '#ffffff', promo_bg: '#f0e8dc', promo_text: '#5c4b30', banner: false },
   bistro: { theme: '#e6c87e', bg: '#222222', text: '#eeeeee', desc: '#aaaaaa', card_name: '#ffffff', card: '#222222', card_desc: '#999999', card_price: '#e6c87e', btn_bg: '#e6c87e', btn_text: '#222222', promo: '#333333', promo_text: '#e6c87e', banner: false },
   marketpro: { theme: '#000000', bg: '#ffffff', text: '#000000', desc: '#999999', card_name: '#000000', card_desc: '#999999', card_price: '#059669', btn_bg: '#000000', btn_text: '#ffffff', promo_bg: '#f3f4f6', promo_text: '#000000', banner: true, cat_bg_color: '#f3f4f6', cat_text_color: '#999999', cat_title_color: '#000000', cat_active_bg_color: '#000000', cat_active_text_color: '#ffffff', search_bg_color: '#f3f4f6', search_icon_color: '#9ca3af', card_show_bg: true, card_color: '#ffffff' },
+  'icecream-grid': { theme: '#A8C686', bg: '#1D1411', text: '#FFF4E6', desc: '#B9A898', card_name: '#FFF4E6', card_desc: '#B9A898', card_price: '#A8C686', btn_bg: '#A8C686', btn_text: '#1D1411', promo_bg: '#2A1D18', promo_text: '#A8C686', banner: false },
   'icecream-v1': { theme: '#6366f1', bg: '#f8fafc', text: '#0f172a', desc: '#64748b', card_name: '#0f172a', card_desc: '#64748b', card_price: '#6366f1', btn_bg: '#6366f1', btn_text: '#ffffff', promo_bg: '#eef2ff', promo_text: '#4f46e5', banner: false },
   'alterna-pro': { theme: '#ea580c', bg: '#fafaf9', text: '#111827', desc: '#94a3b8', card_name: '#111827', card_desc: '#94a3b8', card_price: '#ea580c', btn_bg: '#ea580c', btn_text: '#ffffff', promo_bg: '#ffffff', promo_text: '#ea580c', banner: false, cat_bg_color: '#ffffff', cat_text_color: '#64748b', cat_active_bg_color: '#000000', cat_active_text_color: '#ffffff' },
   carta: {
@@ -317,6 +319,7 @@ isMockup: isMockup,
     />
   );
               case 'icecream-v1': return <HeladeriaSoft restaurant={finalRenderData} products={displayProds} onAddToCart={() => {}} isMockup={true} />;
+              case 'icecream-grid': return <HeladeriaGrid restaurant={finalRenderData} products={displayProds} onAddToCart={() => {}} isMockup={true} />;
               case 'carta': return <Carta {...props} />;
               case 'argentina': return <Argentina {...props} />;
               case 'portada': return <Portada {...props} />;
@@ -628,14 +631,14 @@ const getTemplateConfig = () => {
       showBannerImg: ['spotlight', 'marketpro', 'carta', 'portada'].includes(id),
       promoMessageDisabled: id === 'carta',
 
-      showAccent: ['urban', 'visualgrid', 'marketpro', 'icecream-v1', 'alterna-pro', 'elegant', 'classic', 'minimal', 'portada'].includes(id),
+      showAccent: ['urban', 'visualgrid', 'marketpro', 'icecream-v1', 'icecream-grid', 'alterna-pro', 'elegant', 'classic', 'minimal', 'portada'].includes(id),
       showCard: true,
       showHeroEditor: ['spotlight', 'carta'].includes(id),
 
       showSearch: ['marketpro', 'classic', 'urban', 'minimal', 'spotlight', 'argentina', 'portada'].includes(id),
       showFonts: ['marketpro', 'elegant', 'bistro'].includes(id),
      
-      showCategories: ['marketpro', 'alterna-pro', 'icecream-v1', 'urban', 'classic', 'minimal', 'portada'].includes(id),
+      showCategories: ['marketpro', 'alterna-pro', 'icecream-v1', 'icecream-grid', 'urban', 'classic', 'minimal', 'portada'].includes(id),
     };
   };
 
