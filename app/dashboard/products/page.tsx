@@ -189,7 +189,7 @@ const exportProducts = async () => {
 
 const openCreateModal = () => {
     // 🚀 Lógica de límites mejorada: 20 para Light, 60 para GO
-    if (!isAdmin && products.length >= maxProds) {
+    if (!isAdmin && gastroProducts.length >= maxProds) {
         let msg = "";
         let targetPath = "/dashboard/plan"; // Redirigimos a la pestaña de planes
 
@@ -340,7 +340,7 @@ const openEditModal = async (product: any) => {
     if (!restaurantId) return;
 
     if (formData.es_destacado) {
-      const otroDestacado = products.find((p: any) => p.es_destacado && p.id !== editingId);
+      const otroDestacado = gastroProducts.find((p: any) => p.es_destacado && p.id !== editingId);
       if (otroDestacado) {
         setToast(`⚠️ "${otroDestacado.name}" ya está marcado como Destacado. Desmarcalo primero para elegir otro.`);
         setTimeout(() => setToast(null), 4000);
@@ -522,6 +522,9 @@ if (loading) return (
     <p className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-400 animate-pulse">Cargando catálogo...</p>
   </div>
 );
+// Heladería y gastronomía tienen cartas separadas: al cambiar de plantilla las otras quedan guardadas pero ocultas.
+const isIce = ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '');
+const gastroProducts = products.filter((p: any) => p.menu_kind !== 'helado');
 const isNoPhotoTemplate = selectedTemplate && templatesSinFoto.some(t => selectedTemplate.toLowerCase().includes(t));
 
 const maxProds = maxProductsForPlan(currentPlan);
@@ -551,11 +554,11 @@ const maxProds = maxProductsForPlan(currentPlan);
         Menú Digital
         
       {/* Se muestra si es Light, GO o si sos Admin (mientras no sea el plan Plus que es ilimitado) */}
-{(currentPlan === 'light' || currentPlan === 'go' || isAdmin) && currentPlan !== 'plus' && (
+{!isIce && (currentPlan === 'light' || currentPlan === 'go' || isAdmin) && currentPlan !== 'plus' && (
   <span className={`ml-2 px-2 py-0.5 rounded-md text-xs font-bold border ${
-      products.length >= maxProds ? 'bg-alert/10 text-alert border-alert/20' : 'bg-gray-100 text-gray-500'
+      gastroProducts.length >= maxProds ? 'bg-alert/10 text-alert border-alert/20' : 'bg-gray-100 text-gray-500'
   }`}>
-      {products.length} / {maxProds}
+      {gastroProducts.length} / {maxProds}
   </span>
 )}
 
@@ -569,7 +572,7 @@ const maxProds = maxProductsForPlan(currentPlan);
           : 'bg-[#F0FAF6] border-[#E8F7F1] text-[#17A06D]'
         }`}>
           <Check size={12} strokeWidth={3}/>
-          Catálogo adaptado para: {businessType === 'fraccionado' ? 'Venta por Peso / Fraccionado' : 'Venta por Unidad'}
+          Catálogo adaptado para: {isIce ? 'Heladería' : businessType === 'fraccionado' ? 'Venta por Peso / Fraccionado' : 'Venta por Unidad'}
         </div>
       </div>
       <p className="text-slate-500 mt-3 ml-1 text-sm font-medium">Administra tus productos y opciones de tu negocio.</p>
@@ -577,7 +580,7 @@ const maxProds = maxProductsForPlan(currentPlan);
 
     {/* NAVEGACIÓN DE TABS */}
 {/* NAVEGACIÓN DE TABS */}
-<div className="bg-gray-100 p-1.5 rounded-xl inline-flex self-start md:self-auto shadow-inner">
+<div className={`bg-gray-100 p-1.5 rounded-xl self-start md:self-auto shadow-inner ${isIce ? 'hidden' : 'inline-flex'}`}>
   <button onClick={() => setActiveTab('products')} className={`px-5 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'products' ? 'bg-white text-[#17A06D] shadow-md' : 'text-gray-500 hover:text-gray-700'}`}>
     <UtensilsCrossed size={16} className="inline mr-2"/> Mis Productos
   </button>
@@ -599,7 +602,7 @@ const maxProds = maxProductsForPlan(currentPlan);
 
        {/* --- BARRA DE HERRAMIENTAS Y BÚSQUEDA --- */}
       <div className="mt-8 flex flex-col gap-6">
-       {activeTab === 'products' && (
+       {activeTab === 'products' && !isIce && (
     <div className="flex flex-wrap items-center justify-between gap-4 animate-in fade-in duration-300">
         <div className="relative flex-1 max-w-xl flex items-center gap-3">
             
@@ -705,9 +708,9 @@ const maxProds = maxProductsForPlan(currentPlan);
 {/* --- PANEL HELADERÍA (Soft Premium / Visual Grid) --- */}
 {activeTab === 'products' && restaurantId && ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
 {/* --- LISTADO DE PRODUCTOS CORREGIDO --- */}
-{activeTab === 'products' && (
+{activeTab === 'products' && !isIce && (
     <div className="mt-6">
-        {products.length === 0 ? (
+        {gastroProducts.length === 0 ? (
             <div className="bg-white border-2 border-dashed border-gray-200 rounded-2xl p-16 text-center text-gray-500">
                  No hay productos aún.
             </div>
@@ -725,7 +728,7 @@ const maxProds = maxProductsForPlan(currentPlan);
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50">
-                            {products.map((p) => (
+                            {gastroProducts.map((p) => (
                                 <tr key={p.id} className="hover:bg-slate-50/50 group transition-colors">
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-3 text-left">
@@ -799,7 +802,7 @@ const maxProds = maxProductsForPlan(currentPlan);
             ) : (
                 /* VISTA EN CUADRICULA (GRID) */
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {products.map((p) => (
+                    {gastroProducts.map((p) => (
                         <div key={p.id} className={`bg-white border rounded-2xl overflow-hidden group hover:shadow-lg transition ${p.es_destacado ? 'ring-2 ring-amber-400' : ''}`}>
   <div className="aspect-square bg-gray-100 relative overflow-hidden group">
   {p.es_destacado && (
@@ -953,13 +956,13 @@ const maxProds = maxProductsForPlan(currentPlan);
               {(currentPlan === 'light' || currentPlan === 'go' || isAdmin) && currentPlan !== 'plus' && (
     <div className="flex flex-col items-end mr-2">
         <div className="flex items-center gap-2">
-            <span className={`text-[10px] font-black ${products.length >= maxProds ? 'text-alert' : 'text-gray-400'}`}>
-                {products.length}/{maxProds}
+            <span className={`text-[10px] font-black ${gastroProducts.length >= maxProds ? 'text-alert' : 'text-gray-400'}`}>
+                {gastroProducts.length}/{maxProds}
             </span>
             <div className="w-16 h-1 bg-gray-100 rounded-full overflow-hidden">
                 <div 
-                    className={`h-full transition-all duration-500 ${products.length >= maxProds ? 'bg-alert' : currentPlan === 'go' ? 'bg-fresco' : 'bg-fresco'}`}
-                    style={{ width: `${Math.min((products.length / maxProds) * 100, 100)}%` }}
+                    className={`h-full transition-all duration-500 ${gastroProducts.length >= maxProds ? 'bg-alert' : currentPlan === 'go' ? 'bg-fresco' : 'bg-fresco'}`}
+                    style={{ width: `${Math.min((gastroProducts.length / maxProds) * 100, 100)}%` }}
                 />
             </div>
         </div>
@@ -1389,9 +1392,9 @@ const maxProds = maxProductsForPlan(currentPlan);
 
       {showImportModal && (
         <ProductsImportModal
-          existing={products.map((p: any) => ({ name: String(p.name ?? ''), category: categories.find((c: any) => c.id === p.category_id)?.name ?? null }))}
-          hasFeatured={products.some((p: any) => p.es_destacado === true)}
-          currentCount={products.length}
+          existing={gastroProducts.map((p: any) => ({ name: String(p.name ?? ''), category: categories.find((c: any) => c.id === p.category_id)?.name ?? null }))}
+          hasFeatured={gastroProducts.some((p: any) => p.es_destacado === true)}
+          currentCount={gastroProducts.length}
           maxProds={maxProds}
           isAdmin={isAdmin}
           onClose={() => setShowImportModal(false)}
