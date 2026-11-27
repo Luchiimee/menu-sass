@@ -11,6 +11,7 @@ import { isAdminEmail } from '@/lib/access';
 import { maxProductsForPlan } from '@/lib/plans';
 import ProductsImportModal from '@/components/dashboard/ProductsImportModal';
 import { exportProductsFile } from '@/lib/productsExport';
+import IceCreamPanel from '@/components/dashboard/IceCreamPanel';
 
 export default function ProductsPage() {
   const router = useRouter(); 
@@ -701,6 +702,8 @@ const maxProds = maxProductsForPlan(currentPlan);
 
       </div>
 
+{/* --- PANEL HELADERÍA (Soft Premium / Visual Grid) --- */}
+{activeTab === 'products' && restaurantId && ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
 {/* --- LISTADO DE PRODUCTOS CORREGIDO --- */}
 {activeTab === 'products' && (
     <div className="mt-6">
@@ -892,7 +895,7 @@ const maxProds = maxProductsForPlan(currentPlan);
                     </div>
                     <table className="w-full text-left text-sm">
                         <tbody className="divide-y">
-                            {availableExtras.map((e) => (
+                            {availableExtras.filter(e => !e.category).map((e) => (
                                 <tr key={e.id} className="hover:bg-gray-50 transition">
                                     <td className="px-6 py-4 font-medium">{e.name}</td>
                                     <td className="px-6 py-4 text-green-600 font-bold">+${e.price}</td>
@@ -1246,9 +1249,9 @@ const maxProds = maxProductsForPlan(currentPlan);
                                 Adicionales Disponibles
                             </label>
                             
-                            {availableExtras.length > 0 ? (
+                            {availableExtras.filter(e => !e.category).length > 0 ? (
                                 <div className="grid grid-cols-2 gap-3">
-                                    {availableExtras.map(extra => {
+                                    {availableExtras.filter(e => !e.category).map(extra => {
                                         const isSelected = selectedExtras.includes(extra.id);
                                         return (
                                             <div 

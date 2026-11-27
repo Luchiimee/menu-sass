@@ -270,6 +270,18 @@ const SELECTOR_CSS = `
 // --- MOCK DATA PARA PREVIEWS DEL SELECTOR (no afecta menus reales) ---
 const PREVIEW_NOOP = () => {};
 
+// Helado de ejemplo para los mockups de heladería: tamaños con mín/máx de sabores y sabores por categoría.
+const ICE_SIZES = [
+  { label: '¼ kg', price: 6500,  min_flavors: 1, max_flavors: 3 },
+  { label: '½ kg', price: 11500, min_flavors: 1, max_flavors: 4 },
+  { label: '1 kg', price: 20000, min_flavors: 1, max_flavors: 5 },
+];
+const ICE_FLAVORS = [
+  ['Dulce de leche', 'Cremas'], ['Banana split', 'Cremas'], ['Sambayón', 'Cremas'], ['Crema americana', 'Cremas'],
+  ['Chocolate amargo', 'Chocolates'], ['Chocolate suizo', 'Chocolates'], ['Chocolate con almendras', 'Chocolates'],
+  ['Frutilla', 'Frutales'], ['Limón', 'Frutales'], ['Maracuyá', 'Frutales'],
+].map(([name, category], i) => ({ id: `ex${i}`, name, category, price: 0, is_available: i !== 5, product_extras: [{ product_id: 'h1' }, { product_id: 'vh1' }] }));
+
 const PREVIEW_MOCK: Record<string, any> = {
   classic: {
     restaurant: { name: 'Pizzería Los Tíos', description: 'Pizza a la piedra', theme_color: '#d32f2f', bg_color: '#f8f9fa', text_color: '#ffffff', show_promo: true, promo_message: 'Envío GRATIS primera compra' },
@@ -299,13 +311,13 @@ const PREVIEW_MOCK: Record<string, any> = {
     categories: [{ id: 'pm1', name: 'Comida' }, { id: 'pm2', name: 'Bebidas' }],
   },
   visualgrid: {
-    restaurant: { name: 'Osaka Sushi', description: 'Cocina Nikkei', theme_color: '#ea580c', bg_color: '#1a1a1a', text_color: '#ffffff', show_promo: false },
+    restaurant: { name: 'Gelato Nonna', description: 'Heladería artesanal', theme_color: '#A8C686', bg_color: '#1D1411', text_color: '#FFF4E6', show_promo: true, promo_message: 'Los miércoles, 2x1 en cucuruchos' },
     products: [
-      { id: 'v1', name: 'Niguiri', price: 12500, image_url: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=300&q=80', category_id: 'pv1' },
-      { id: 'v2', name: 'California Roll', price: 14000, image_url: 'https://images.unsplash.com/photo-1611143669185-af224c5e3252?w=300&q=80', category_id: 'pv1' },
-      { id: 'v3', name: 'Spicy Tuna', price: 15000, image_url: 'https://images.unsplash.com/photo-1617196034183-421b4040ed20?w=300&q=80', category_id: 'pv1' },
+      { id: 'vh1', name: 'Helado', description: 'Elegí el tamaño y tus sabores.', price: 6500, sale_type: 'peso', variations: ICE_SIZES },
+      { id: 'vh2', name: 'Cucurucho', description: 'Hasta 2 sabores.', price: 3800, category_id: 'pv1' },
+      { id: 'vh3', name: 'Torta helada', description: 'Para 8 porciones.', price: 18500, category_id: 'pv1' },
     ],
-    categories: [{ id: 'pv1', name: 'Rolls' }],
+    categories: [{ id: 'pv1', name: 'Otros' }],
   },
   spotlight: {
     restaurant: { name: 'Club Mercedes', description: 'Restaurante', theme_color: '#FFD700', bg_color: '#ffffff', text_color: '#000000', show_banner: true, show_promo: true, hero_title: 'Estofado de Chef', hero_price: 28000, hero_badge_text: 'PLATO DEL DÍA', hero_badge_bg: '#FFD700', hero_badge_color: '#000000', banner_url: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=600&q=80', promo_message: 'Envíos gratis todos los jueves' },
@@ -316,10 +328,11 @@ const PREVIEW_MOCK: Record<string, any> = {
     categories: [{ id: 'ps1', name: 'Platos' }],
   },
   icecream: {
-    restaurant: { name: 'Frozen Dreams', description: 'Heladería Artesanal', theme_color: '#06b6d4', bg_color: '#f0faff', show_promo: true, promo_message: 'PROMO: 1/4kg de regalo comprando 1kg' },
+    restaurant: { name: 'Frozen Dreams', description: 'Heladería artesanal', theme_color: '#D6336C', bg_color: '#FFF8F0', show_promo: true, promo_message: 'Los jueves, 1/4 kg de regalo comprando 1 kg' },
     products: [
-      { id: 'h1', name: 'Pote de Helado', description: 'Hasta 3 sabores.', price: 12500, sale_type: 'peso', variations: [{ label: '1/4 KG', price: 3500 }, { label: '1/2 KG', price: 6500 }, { label: '1 KG', price: 12500 }] },
-      { id: 'h2', name: 'Granizado', description: 'Limón, menta o naranja.', price: 4500 },
+      { id: 'h1', name: 'Helado', description: 'Elegí el tamaño y tus sabores.', price: 6500, sale_type: 'peso', variations: ICE_SIZES },
+      { id: 'h2', name: 'Cucurucho', description: 'Hasta 2 sabores.', price: 3800 },
+      { id: 'h3', name: 'Torta helada', description: 'Para 8 porciones.', price: 18500 },
     ],
   },
   marketpro: {
@@ -374,9 +387,9 @@ function renderRealTemplate(id: string, isOpen: boolean) {
     case 'classic':     return <ClassicDelivery    restaurant={m.classic.restaurant}     products={m.classic.products}     categories={m.classic.categories}     fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'urban':       return <UrbanoDark         restaurant={m.urban.restaurant}       products={m.urban.products}       categories={m.urban.categories}       fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'minimal':     return <MinimalWhite       restaurant={m.minimal.restaurant}     products={m.minimal.products}     categories={m.minimal.categories}     fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
-    case 'visualgrid':  return <VisualGrid         restaurant={m.visualgrid.restaurant}  products={m.visualgrid.products}  categories={m.visualgrid.categories}  fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
+    case 'visualgrid':  return <VisualGrid         restaurant={m.visualgrid.restaurant}  products={m.visualgrid.products}  categories={m.visualgrid.categories}  fetchedExtras={ICE_FLAVORS} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'spotlight':   return <SpotlightHero      restaurant={m.spotlight.restaurant}   products={m.spotlight.products}   categories={m.spotlight.categories}   fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
-    case 'icecream-v1':    return <HeladeriaSoft      restaurant={m.icecream.restaurant}    products={m.icecream.products}                                           isOpen={isOpen} onAddToCart={PREVIEW_NOOP} isMockup={true} />;
+    case 'icecream-v1':    return <HeladeriaSoft      restaurant={m.icecream.restaurant}    products={m.icecream.products} fetchedExtras={ICE_FLAVORS} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'marketpro':   return <MarketProTemplate  restaurant={m.marketpro.restaurant}   products={m.marketpro.products}   categories={m.marketpro.categories}   fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'alterna-pro': return <AlternaPro         restaurant={m['alterna-pro'].restaurant} products={m['alterna-pro'].products}                                  isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} setSelectedProduct={PREVIEW_NOOP} isMockup={true} />;
     case 'carta':       return <Carta              restaurant={m.carta.restaurant}       products={m.carta.products}       categories={m.carta.categories}       fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
@@ -392,9 +405,9 @@ const TEMPLATES = [
   { id: 'classic',     name: 'Classic Delivery', type: 'classic',     category: 'basicas',   sale_type: 'unidad',           hasPhotos: false, businessCategory: 'delivery',     idealFor: 'Ideal para pizzería y delivery' },
   { id: 'urban',       name: 'Urbano Dark',       type: 'urban',       category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  businessCategory: 'delivery',     idealFor: 'Ideal para hamburguesería y street food' },
   { id: 'minimal',     name: 'Minimalista',       type: 'minimal',     category: 'basicas',   sale_type: 'unidad',           hasPhotos: false, businessCategory: 'elegante',     idealFor: 'Ideal para cafetería y panadería' },
-  { id: 'visualgrid',  name: 'Visual Grid',       type: 'visualgrid',  category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'heladeria',    idealFor: 'Ideal para heladería y negocios visuales' },
+  { id: 'visualgrid',  name: 'Visual Grid',       type: 'visualgrid',  category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'heladeria',    idealFor: 'Heladería: armá tu helado por kilo con fotos y sabores' },
   { id: 'spotlight',   name: 'Spotlight Hero',    type: 'spotlight',   category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'restaurante',  idealFor: 'Ideal para restaurante con menú destacado' },
-  { id: 'icecream-v1', name: 'Soft Premium',      type: 'icecream',    category: 'basicas',   sale_type: 'peso',             hasPhotos: false, premium: true, businessCategory: 'heladeria',    idealFor: 'Ideal para heladería y dietética' },
+  { id: 'icecream-v1', name: 'Soft Premium',      type: 'icecream',    category: 'basicas',   sale_type: 'peso',             hasPhotos: false, premium: true, businessCategory: 'heladeria',    idealFor: 'Heladería: armá tu helado por kilo, elegí sabores' },
   { id: 'marketpro',   name: 'Market Pro',        type: 'marketpro',   category: 'completas', sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'kiosco',       idealFor: 'Ideal para kiosco y despensa' },
   { id: 'alterna-pro', name: 'Alterna Pro',       type: 'alterna-pro', category: 'completas', sale_type: ['unidad', 'peso'], hasPhotos: true,  premium: true, businessCategory: 'elegante',     idealFor: 'Ideal para carta compleja y mercado', featured: true },
   { id: 'carta',       name: 'Carta',             type: 'carta',       category: 'completas', sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'restaurante',  idealFor: 'Ideal para restaurante con menú destacado' },
@@ -556,8 +569,8 @@ const finalTemplates = TEMPLATES.filter(t =>
                         {renderRealTemplate(t.id, isOpen)}
                       </div>
                     </div>
-                    {/* Store overlay: icecream-v1 (sin setShowInfo nativo) y alterna-pro (boton nativo ocultado en isMockup) */}
-                    {(t.id === 'icecream-v1' || t.id === 'alterna-pro') && (
+                    {/* Store overlay: alterna-pro (boton nativo ocultado en isMockup) */}
+                    {(t.id === 'alterna-pro') && (
                       <div className="absolute top-2 left-2 z-20 w-7 h-7 bg-white/70 backdrop-blur-sm rounded-full flex items-center justify-center shadow-sm pointer-events-none">
                         <Store size={13} className="text-gray-700" />
                       </div>
