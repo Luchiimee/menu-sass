@@ -5,6 +5,8 @@ import CartFooter from "../CartFooter";
 import { getOptimizedImageUrl } from "@/lib/imageUtils";
 import { getProductDisplayPrice } from "@/lib/productPricing";
 import { getContrastColor } from "@/lib/colorUtils";
+import IceCreamMenu from './ice/IceCreamMenu';
+import { hasIceCream } from './ice/iceCream';
 
 interface Props {
   restaurant: any;
@@ -20,7 +22,7 @@ interface Props {
 
 const money = (n: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(n);
 
-export default function HeladeriaSoft({
+function HeladeriaSoftLegacy({
   restaurant, products, categories = [], fetchedExtras = [], isOpen = true, onAddToCart,
   isMockup = false, setShowInfo, mesaLabel = null,
 }: Props) {
@@ -275,4 +277,10 @@ export default function HeladeriaSoft({
       )}
     </div>
   );
+}
+
+// Con un producto "Helado" por tamaños (variaciones con min/max de sabores) se usa el armador de
+// sabores; sin eso, el menú simple de siempre.
+export default function HeladeriaSoft(props: any) {
+  return hasIceCream(props.products) ? <IceCreamMenu variant="soft" {...props} /> : <HeladeriaSoftLegacy {...props} />;
 }

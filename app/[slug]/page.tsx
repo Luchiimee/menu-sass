@@ -1078,7 +1078,13 @@ const handleSendReservation = async () => {
             mesaLabel={mesaLabel}
             setShowInfo={setShowInfo}
             isMockup={false}
-            onAddToCart={(product: any) => {
+            onAddToCart={(product: any, qty?: number, extras?: any[]) => {
+              // Heladería por tamaños y sabores: una combinación con sus extras (sabores) por unidad
+              if (qty !== undefined) {
+                addItem(product, qty, extras || []);
+                mostrarAviso("✅ Producto agregado");
+                return;
+              }
               const exists = cart.find(
                 (item) => item.id === product.id && !item.parentId,
               );
