@@ -58,7 +58,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
     // A. Prioridad 1: menú.
     const menu = await db
       .from('restaurants')
-      .select(`${RESTAURANT_SELECT}, categories (id, name, image_url)`)
+      .select(`${RESTAURANT_SELECT}, categories (id, name, image_url, menu_kind)`)
       .ilike('slug', slugPattern)
       .maybeSingle();
 

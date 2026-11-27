@@ -315,9 +315,10 @@ const PREVIEW_MOCK: Record<string, any> = {
     products: [
       { id: 'vh1', name: 'Helado', description: 'Elegí el tamaño y tus sabores.', price: 6500, sale_type: 'peso', variations: ICE_SIZES },
       { id: 'vh2', name: 'Cucurucho', description: 'Hasta 2 sabores.', price: 3800, category_id: 'pv1' },
+      { id: 'vh4', name: 'Café con leche', description: 'Para tomar en el local.', price: 2800, category_id: 'pv2' },
       { id: 'vh3', name: 'Torta helada', description: 'Para 8 porciones.', price: 18500, category_id: 'pv1' },
     ],
-    categories: [{ id: 'pv1', name: 'Otros' }],
+    categories: [{ id: 'pv1', name: 'Para llevar' }, { id: 'pv2', name: 'Cafetería' }],
   },
   spotlight: {
     restaurant: { name: 'Club Mercedes', description: 'Restaurante', theme_color: '#FFD700', bg_color: '#ffffff', text_color: '#000000', show_banner: true, show_promo: true, hero_title: 'Estofado de Chef', hero_price: 28000, hero_badge_text: 'PLATO DEL DÍA', hero_badge_bg: '#FFD700', hero_badge_color: '#000000', banner_url: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=600&q=80', promo_message: 'Envíos gratis todos los jueves' },
@@ -331,9 +332,11 @@ const PREVIEW_MOCK: Record<string, any> = {
     restaurant: { name: 'Frozen Dreams', description: 'Heladería artesanal', theme_color: '#D6336C', bg_color: '#FFF8F0', show_promo: true, promo_message: 'Los jueves, 1/4 kg de regalo comprando 1 kg' },
     products: [
       { id: 'h1', name: 'Helado', description: 'Elegí el tamaño y tus sabores.', price: 6500, sale_type: 'peso', variations: ICE_SIZES },
-      { id: 'h2', name: 'Cucurucho', description: 'Hasta 2 sabores.', price: 3800 },
-      { id: 'h3', name: 'Torta helada', description: 'Para 8 porciones.', price: 18500 },
+      { id: 'h2', name: 'Cucurucho', description: 'Hasta 2 sabores.', price: 3800, category_id: 'ic1' },
+      { id: 'h3', name: 'Torta helada', description: 'Para 8 porciones.', price: 18500, category_id: 'ic1' },
+      { id: 'h4', name: 'Café con leche', description: 'Para tomar en el local.', price: 2800, category_id: 'ic2' },
     ],
+    categories: [{ id: 'ic1', name: 'Para llevar' }, { id: 'ic2', name: 'Cafetería' }],
   },
   marketpro: {
     restaurant: { name: 'Super Barrio', description: 'Kiosco y despensa', theme_color: '#000000', bg_color: '#ffffff', text_color: '#000000', show_promo: false },
@@ -389,7 +392,7 @@ function renderRealTemplate(id: string, isOpen: boolean) {
     case 'minimal':     return <MinimalWhite       restaurant={m.minimal.restaurant}     products={m.minimal.products}     categories={m.minimal.categories}     fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'visualgrid':  return <VisualGrid         restaurant={m.visualgrid.restaurant}  products={m.visualgrid.products}  categories={m.visualgrid.categories}  fetchedExtras={ICE_FLAVORS} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'spotlight':   return <SpotlightHero      restaurant={m.spotlight.restaurant}   products={m.spotlight.products}   categories={m.spotlight.categories}   fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
-    case 'icecream-v1':    return <HeladeriaSoft      restaurant={m.icecream.restaurant}    products={m.icecream.products} fetchedExtras={ICE_FLAVORS} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
+    case 'icecream-v1':    return <HeladeriaSoft      restaurant={m.icecream.restaurant}    products={m.icecream.products} categories={m.icecream.categories} fetchedExtras={ICE_FLAVORS} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'marketpro':   return <MarketProTemplate  restaurant={m.marketpro.restaurant}   products={m.marketpro.products}   categories={m.marketpro.categories}   fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;
     case 'alterna-pro': return <AlternaPro         restaurant={m['alterna-pro'].restaurant} products={m['alterna-pro'].products}                                  isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} setSelectedProduct={PREVIEW_NOOP} isMockup={true} />;
     case 'carta':       return <Carta              restaurant={m.carta.restaurant}       products={m.carta.products}       categories={m.carta.categories}       fetchedExtras={[]} isOpen={isOpen} onAddToCart={PREVIEW_NOOP} setShowInfo={PREVIEW_NOOP} isMockup={true} />;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { IceCream, Plus, Trash2, X, Check, Loader2, Save, Info, ChevronDown } from 'lucide-react';
+import { IceCream, Plus, Trash2, X, Check, Loader2, Save, Info, ChevronDown, Camera } from 'lucide-react';
 import { isIceCreamProduct } from '@/components/templates/ice/iceCream';
 
 // Panel de Productos para plantillas de heladería (Soft Premium / Visual Grid).
@@ -40,6 +40,38 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
   const [bulk, setBulk] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(true);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+
+  const uploadPhoto = async (id: string, file?: File) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return notify('La imagen es muy pesada. Máximo 5MB.');
+    setUploadingId(id);
+    try {
+      const name = `flavor_${Math.random().toString(36).slice(2)}.${file.name.split('.').pop()}`;
+      const { error } = await supabase.storage.from('images').upload(name, file);
+      if (error) throw error;
+      const { data: { publicUrl } } = supabase.storage.from('images').getPublicUrl(name);
+      await patchFlavor(id, { image_url: publicUrl });
+    } catch { notify('No se pudo subir la foto'); } finally { setUploadingId(null); }
+  };
+
+  // Deshacer: borra el helado, sus tamaños y sus sabores (los otros productos no se tocan).
+  const removeIce = async () => {
+    if (!ice) return;
+    if (!confirmRemove) { setConfirmRemove(true); setTimeout(() => setConfirmRemove(false), 4000); return; }
+    setBusy(true);
+    const ids = flavors.map(f => f.id);
+    await supabase.from('product_extras').delete().eq('product_id', ice.id);
+    if (ids.length) await supabase.from('extras').delete().in('id', ids);
+    const { error } = await supabase.from('products').delete().eq('id', ice.id);
+    setBusy(false); setConfirmRemove(false);
+    if (error) return notify('Error: ' + error.message);
+    setProducts(products.filter(p => p.id !== ice.id));
+    setExtras(extras.filter(e => !ids.includes(e.id)));
+    setLinked(new Set()); setEmptyCats([]);
+    notify('Helado eliminado');
+  };
 
   useEffect(() => {
     if (ice) setSizes((ice.variations || []).map((v: any) => ({
@@ -63,20 +95,22 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
   const catNames = groups.map(([k]) => k);
 
   /* ---------- crear el helado ---------- */
+  const ensureCategory = async () => {
+    const { data: cats } = await supabase.from('categories').select('id,name,menu_kind').eq('restaurant_id', restaurantId);
+    const mine = (cats || []).filter((c: any) => c.menu_kind === 'helado');
+    const found = mine.find((c: any) => /helado/i.test(c.name)) || mine[0];
+    if (found) return found.id as string;
+    const { data: nc } = await supabase.from('categories').insert({ restaurant_id: restaurantId, name: 'Helados', sort_order: 1, menu_kind: 'helado' }).select().single();
+    return (nc?.id as string) || null;
+  };
+
   const createIce = async () => {
     setCreating(true);
     try {
-      let categoryId: string | null = null;
-      const { data: cats } = await supabase.from('categories').select('id,name').eq('restaurant_id', restaurantId);
-      const found = (cats || []).find((c: any) => /helado/i.test(c.name)) || (cats || [])[0];
-      if (found) categoryId = found.id;
-      else {
-        const { data: nc } = await supabase.from('categories').insert({ restaurant_id: restaurantId, name: 'Helados', sort_order: 1 }).select().single();
-        categoryId = nc?.id || null;
-      }
+      const categoryId = await ensureCategory();
       const { data, error } = await supabase.from('products').insert({
         restaurant_id: restaurantId, name: 'Helado', description: 'Elegí el tamaño y tus sabores favoritos.',
-        price: 0, sale_type: 'peso', category_id: categoryId,
+        price: 0, sale_type: 'peso', category_id: categoryId, menu_kind: 'helado',
         variations: DEFAULT_SIZES.map(s => ({ ...s, price: 0 })),
       }).select().single();
       if (error) throw error;
@@ -171,7 +205,6 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
         <button onClick={createIce} disabled={creating} className="mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-fresco text-white font-bold hover:bg-[#17A06D] transition disabled:opacity-60">
           {creating ? <Loader2 className="animate-spin" size={18} /> : <Plus size={18} />} Crear mi helado
         </button>
-        <p className="text-[11px] text-gray-400 font-medium mt-4">Cucuruchos, vasitos, tortas y otros productos se cargan abajo como siempre.</p>
       </div>
     );
   }
@@ -264,6 +297,11 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
                       const on = f.is_available !== false;
                       return (
                         <li key={f.id} className="flex items-center gap-2 px-4 py-2">
+                          <label className="relative shrink-0 w-9 h-9 rounded-full overflow-hidden border border-dashed border-gray-300 bg-white flex items-center justify-center text-gray-300 hover:text-fresco hover:border-fresco cursor-pointer transition" title="Foto opcional">
+                            {uploadingId === f.id ? <Loader2 className="animate-spin" size={14} /> : f.image_url ? <img src={f.image_url} alt="" className="w-full h-full object-cover" /> : <Camera size={15} />}
+                            <input type="file" accept="image/*" className="hidden" onChange={e => { uploadPhoto(f.id, e.target.files?.[0]); e.target.value = ''; }} />
+                          </label>
+                          {f.image_url && <button aria-label="Quitar foto" onClick={() => patchFlavor(f.id, { image_url: null })} className="-ml-1 text-gray-300 hover:text-alert"><X size={13} /></button>}
                           <input defaultValue={f.name} onBlur={e => { const v = e.target.value.trim(); if (v && v !== f.name) patchFlavor(f.id, { name: v }); }} className={`flex-1 min-w-0 bg-transparent text-sm font-semibold outline-none focus:underline ${on ? 'text-gray-800' : 'text-gray-400 line-through'}`} aria-label="Nombre del sabor" />
                           <select value={cat} onChange={e => patchFlavor(f.id, { category: e.target.value })} className="hidden sm:block max-w-[130px] text-xs font-semibold bg-white border border-gray-200 rounded-lg px-2 py-1 outline-none" aria-label="Categoría del sabor">
                             {catNames.map(c => <option key={c} value={c}>{c}</option>)}
@@ -281,7 +319,11 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
             ))}
           </div>
         </div>
-        <p className="text-[11px] text-gray-400 font-medium px-1">Cucuruchos, vasitos, tortas y otros productos se cargan abajo como cualquier producto.</p>
+        <div className="flex justify-end px-1">
+          <button onClick={removeIce} disabled={busy} className={`text-xs font-bold px-3 py-2 rounded-xl transition ${confirmRemove ? 'bg-alert text-white' : 'text-gray-400 hover:text-alert'}`}>
+            {confirmRemove ? 'Se borran tamaños y sabores. ¿Confirmás?' : 'Eliminar helado'}
+          </button>
+        </div>
       </>)}
     </div>
   );

@@ -274,7 +274,7 @@ export function mapMenuResponse(resp: { restaurant: any; categories?: any[] | nu
   const isIce = ['icecream-v1', 'visualgrid'].includes(resp.restaurant?.template_id);
   const products = productsForPlan(rawProducts, resp.planType ?? resp.restaurant?.subscription_plan)
     .filter((p: any) => (p.menu_kind === 'helado') === isIce);
-  const categoriesWithProducts = (resp.categories || []).map((cat: any) => ({
+  const categoriesWithProducts = (resp.categories || []).filter((cat: any) => (cat.menu_kind === 'helado') === isIce).map((cat: any) => ({
     ...cat,
     products: products.filter((p: any) => String(p.category_id) === String(cat.id)),
   }));

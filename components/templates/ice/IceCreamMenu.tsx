@@ -11,6 +11,7 @@ interface Props {
   variant: Variant;
   restaurant: any;
   products: any[];
+  categories?: any[];
   fetchedExtras?: any[];
   isOpen?: boolean;
   isMockup?: boolean;
@@ -160,7 +161,9 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
                 const n = counts[f.id] || 0; const off = f.is_available === false;
                 return (
                   <div key={f.id} className="p-3.5 rounded-[1.4rem] border-2" style={{ background: T.card, borderColor: n > 0 ? T.accent : 'transparent', opacity: off ? 0.5 : 1 }}>
-                    <div className="h-14 rounded-t-[2rem] rounded-b-2xl" style={{ background: scoopColor(f.name), boxShadow: 'inset 0 -8px 0 rgba(0,0,0,.14)' }} />
+                    {f.image_url
+                      ? <img src={f.image_url} alt={f.name} loading="lazy" className="w-full h-24 object-cover rounded-2xl" />
+                      : <div className="h-14 rounded-t-[2rem] rounded-b-2xl" style={{ background: scoopColor(f.name), boxShadow: 'inset 0 -8px 0 rgba(0,0,0,.14)' }} />}
                     <p className="font-bold text-sm leading-tight mt-2.5 min-h-[34px]" style={{ color: T.name }}>{f.name}</p>
                     <p className="text-[11px] mt-0.5" style={{ color: off ? '#FF8A7A' : T.muted }}>{off ? 'Se terminó hoy' : n > 0 ? 'En tu pote' : 'Disponible'}</p>
                     <div className="mt-2.5 flex justify-end"><Step f={f} /></div>
@@ -175,7 +178,9 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
                 return (
                   <div key={f.id} className="flex items-center justify-between px-3.5 py-2.5" style={{ borderTop: i ? `1px solid ${T.line}` : 'none', opacity: off ? 0.55 : 1 }}>
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-7 h-7 rounded-full shrink-0" style={{ background: scoopColor(f.name), boxShadow: 'inset 0 -4px 0 rgba(0,0,0,.12)' }} />
+                      {f.image_url
+                        ? <img src={f.image_url} alt={f.name} loading="lazy" className="w-10 h-10 rounded-full object-cover shrink-0" />
+                        : <span className="w-7 h-7 rounded-full shrink-0" style={{ background: scoopColor(f.name), boxShadow: 'inset 0 -4px 0 rgba(0,0,0,.12)' }} />}
                       <div className="min-w-0">
                         <p className="font-semibold text-[15px] leading-tight" style={{ color: T.name }}>{f.name}</p>
                         <p className="text-[11px]" style={{ color: off ? '#B42318' : T.muted }}>{off ? 'Se terminó hoy' : (counts[f.id] || 0) > 0 ? 'Elegido' : 'Disponible'}</p>
@@ -212,11 +217,24 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
   );
 }
 
-export default function IceCreamMenu({ variant, restaurant, products, fetchedExtras = [], isOpen = true, isMockup = false, setShowInfo, mesaLabel = null, onAddToCart }: Props) {
+export default function IceCreamMenu({ variant, restaurant, products, categories = [], fetchedExtras = [], isOpen = true, isMockup = false, setShowInfo, mesaLabel = null, onAddToCart }: Props) {
   const T = themeFor(variant, restaurant);
   const [closed, setClosed] = useState(false);
   const builders = (products || []).filter(isIceCreamProduct);
   const others = (products || []).filter((p: any) => p && p.id && !isIceCreamProduct(p));
+  // El menú propio de la heladería se ordena por categoría (Cafetería, Tortas, Bebidas…).
+  const otherGroups: [string, any[]][] = (() => {
+    const order = (categories || []).filter((c: any) => (c.name || '').toLowerCase() !== 'general');
+    const used = new Set<string>();
+    const out: [string, any[]][] = [];
+    order.forEach((c: any) => {
+      const list = others.filter((p: any) => String(p.category_id) === String(c.id));
+      if (list.length) { out.push([c.name, list]); list.forEach((p: any) => used.add(String(p.id))); }
+    });
+    const rest = others.filter((p: any) => !used.has(String(p.id)));
+    if (rest.length) out.push([out.length ? 'Otros' : 'Aparte', rest]);
+    return out;
+  })();
 
   return (
     <div className="flex flex-col min-h-screen font-sans relative" style={{ background: T.bg, color: T.text }}>
@@ -255,17 +273,20 @@ export default function IceCreamMenu({ variant, restaurant, products, fetchedExt
           <Builder key={p.id} product={p} T={T} flavors={flavorsOf(p, fetchedExtras)} isOpen={isOpen} isMockup={isMockup} onAddToCart={onAddToCart} onClosed={() => setClosed(true)} />
         ))}
 
-        {others.length > 0 && (
-          <section className="px-5 mt-2">
-            <h2 className="font-black text-lg mb-3" style={{ color: T.text }}>Aparte</h2>
+        {otherGroups.map(([title, list]) => (
+          <section key={title} className="px-5 mt-2 mb-4">
+            <h2 className="font-black text-lg mb-3" style={{ color: T.text }}>{title}</h2>
             <div className="rounded-[1.4rem] overflow-hidden border" style={{ background: T.card, borderColor: T.cardBorder }}>
-              {others.map((p: any, i: number) => {
+              {list.map((p: any, i: number) => {
                 const price = getProductDisplayPrice(p);
                 return (
                   <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-3" style={{ borderTop: i ? `1px solid ${T.line}` : 'none' }}>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-[15px] leading-tight" style={{ color: T.name }}>{p.name}</p>
-                      {p.description && <p className="text-[11px] mt-0.5" style={{ color: T.muted }}>{p.description}</p>}
+                    <div className="flex items-center gap-3 min-w-0">
+                      {p.image_url && <img src={p.image_url} alt={p.name} loading="lazy" className="w-14 h-14 rounded-xl object-cover shrink-0" />}
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[15px] leading-tight" style={{ color: T.name }}>{p.name}</p>
+                        {p.description && <p className="text-[11px] mt-0.5" style={{ color: T.muted }}>{p.description}</p>}
+                      </div>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <span className="font-black text-sm" style={{ color: T.name }}>{price.isFrom ? 'Desde ' : ''}{money(price.amount)}</span>
@@ -276,7 +297,7 @@ export default function IceCreamMenu({ variant, restaurant, products, fetchedExt
               })}
             </div>
           </section>
-        )}
+        ))}
       </main>
 
       {!isMockup && <CartFooter restaurant={restaurant} />}

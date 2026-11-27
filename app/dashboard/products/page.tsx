@@ -12,6 +12,7 @@ import { maxProductsForPlan } from '@/lib/plans';
 import ProductsImportModal from '@/components/dashboard/ProductsImportModal';
 import { exportProductsFile } from '@/lib/productsExport';
 import IceCreamPanel from '@/components/dashboard/IceCreamPanel';
+import { isIceCreamProduct } from '@/components/templates/ice/iceCream';
 
 export default function ProductsPage() {
   const router = useRouter(); 
@@ -189,7 +190,7 @@ const exportProducts = async () => {
 
 const openCreateModal = () => {
     // 🚀 Lógica de límites mejorada: 20 para Light, 60 para GO
-    if (!isAdmin && gastroProducts.length >= maxProds) {
+    if (!isAdmin && listProducts.length >= maxProds) {
         let msg = "";
         let targetPath = "/dashboard/plan"; // Redirigimos a la pestaña de planes
 
@@ -340,7 +341,7 @@ const openEditModal = async (product: any) => {
     if (!restaurantId) return;
 
     if (formData.es_destacado) {
-      const otroDestacado = gastroProducts.find((p: any) => p.es_destacado && p.id !== editingId);
+      const otroDestacado = listProducts.find((p: any) => p.es_destacado && p.id !== editingId);
       if (otroDestacado) {
         setToast(`⚠️ "${otroDestacado.name}" ya está marcado como Destacado. Desmarcalo primero para elegir otro.`);
         setTimeout(() => setToast(null), 4000);
@@ -375,12 +376,13 @@ const openEditModal = async (product: any) => {
             // Lógica de categoría por defecto (la misma que ya tenías)
             let categoryIdToUse = formData.category_id;
             if (!categoryIdToUse) {
-                const { data: cats } = await supabase.from('categories').select('id').eq('restaurant_id', restaurantId).limit(1);
-                if (cats && cats.length > 0) {
+                const { data: allCats } = await supabase.from('categories').select('id, menu_kind').eq('restaurant_id', restaurantId);
+                const cats = (allCats || []).filter((c: any) => (c.menu_kind === 'helado') === isIce);
+                if (cats.length > 0) {
                     categoryIdToUse = cats[0].id;
                 } else {
                     const { data: newCat } = await supabase.from('categories').insert({ 
-                        restaurant_id: restaurantId, name: 'General', sort_order: 1 
+                        restaurant_id: restaurantId, name: 'General', sort_order: 1, menu_kind: isIce ? 'helado' : null 
                     }).select().single();
                     if (newCat) categoryIdToUse = newCat.id;
                 }
@@ -388,6 +390,7 @@ const openEditModal = async (product: any) => {
 
             const { data: inserted, error } = await supabase.from('products').insert({ 
                 ...productData, 
+                menu_kind: isIce ? 'helado' : null,
                 restaurant_id: restaurantId, 
                 category_id: categoryIdToUse 
             }).select().single();
@@ -469,7 +472,8 @@ const handleSaveCategory = async () => {
                 restaurant_id: restaurantId,
                 name: categoryFormData.name,
                 image_url: categoryFormData.image_url || null,
-                sort_order: categories.length + 1
+                sort_order: categories.length + 1,
+                menu_kind: isIce ? 'helado' : null
             }).select().single();
 
             if (data) {
@@ -524,7 +528,8 @@ if (loading) return (
 );
 // Heladería y gastronomía tienen cartas separadas: al cambiar de plantilla las otras quedan guardadas pero ocultas.
 const isIce = ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '');
-const gastroProducts = products.filter((p: any) => p.menu_kind !== 'helado');
+const listProducts = isIce ? products.filter((p: any) => p.menu_kind === 'helado' && !isIceCreamProduct(p)) : products.filter((p: any) => p.menu_kind !== 'helado');
+const catsView = categories.filter((c: any) => (c.menu_kind === 'helado') === isIce);
 const isNoPhotoTemplate = selectedTemplate && templatesSinFoto.some(t => selectedTemplate.toLowerCase().includes(t));
 
 const maxProds = maxProductsForPlan(currentPlan);
@@ -556,9 +561,9 @@ const maxProds = maxProductsForPlan(currentPlan);
       {/* Se muestra si es Light, GO o si sos Admin (mientras no sea el plan Plus que es ilimitado) */}
 {!isIce && (currentPlan === 'light' || currentPlan === 'go' || isAdmin) && currentPlan !== 'plus' && (
   <span className={`ml-2 px-2 py-0.5 rounded-md text-xs font-bold border ${
-      gastroProducts.length >= maxProds ? 'bg-alert/10 text-alert border-alert/20' : 'bg-gray-100 text-gray-500'
+      listProducts.length >= maxProds ? 'bg-alert/10 text-alert border-alert/20' : 'bg-gray-100 text-gray-500'
   }`}>
-      {gastroProducts.length} / {maxProds}
+      {listProducts.length} / {maxProds}
   </span>
 )}
 
@@ -580,11 +585,11 @@ const maxProds = maxProductsForPlan(currentPlan);
 
     {/* NAVEGACIÓN DE TABS */}
 {/* NAVEGACIÓN DE TABS */}
-<div className={`bg-gray-100 p-1.5 rounded-xl self-start md:self-auto shadow-inner ${isIce ? 'hidden' : 'inline-flex'}`}>
+<div className={`bg-gray-100 p-1.5 rounded-xl self-start md:self-auto shadow-inner inline-flex`}>
   <button onClick={() => setActiveTab('products')} className={`px-5 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'products' ? 'bg-white text-[#17A06D] shadow-md' : 'text-gray-500 hover:text-gray-700'}`}>
     <UtensilsCrossed size={16} className="inline mr-2"/> Mis Productos
   </button>
-  <button onClick={() => setActiveTab('extras')} className={`px-5 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'extras' ? 'bg-white text-[#17A06D] shadow-md' : 'text-gray-500 hover:text-gray-700'}`}>
+  <button onClick={() => setActiveTab('extras')} className={`${isIce ? 'hidden ' : ''}px-5 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'extras' ? 'bg-white text-[#17A06D] shadow-md' : 'text-gray-500 hover:text-gray-700'}`}>
     <Layers size={16} className="inline mr-2"/> Adicionales
   </button>
   
@@ -602,7 +607,10 @@ const maxProds = maxProductsForPlan(currentPlan);
 
        {/* --- BARRA DE HERRAMIENTAS Y BÚSQUEDA --- */}
       <div className="mt-8 flex flex-col gap-6">
-       {activeTab === 'products' && !isIce && (
+       {/* --- PANEL HELADERÍA (Soft Premium / Visual Grid) --- */}
+{activeTab === 'products' && restaurantId && ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
+{isIce && activeTab === 'products' && (<div className="mt-8"><h2 className="text-lg font-extrabold text-gray-900">Otros productos</h2><p className="text-xs text-gray-500 font-medium mt-0.5">Cucuruchos, vasitos, tortas, cafetería, bebidas: todo lo que no es helado por kilo.</p></div>)}
+{activeTab === 'products' && (
     <div className="flex flex-wrap items-center justify-between gap-4 animate-in fade-in duration-300">
         <div className="relative flex-1 max-w-xl flex items-center gap-3">
             
@@ -681,12 +689,14 @@ const maxProds = maxProductsForPlan(currentPlan);
                 <button onClick={() => changeView('list')} className={`p-2 rounded-xl ${view === 'list' ? 'bg-[#F0FAF6] text-[#17A06D]' : 'text-gray-400'}`}><List size={20}/></button>
                 <button onClick={() => changeView('grid')} className={`p-2 rounded-xl ${view === 'grid' ? 'bg-[#F0FAF6] text-[#17A06D]' : 'text-gray-400'}`}><LayoutGrid size={20}/></button>
             </div>
-            <button onClick={() => setShowImportModal(true)} className="bg-white border border-gray-200 text-gray-700 px-4 py-3 min-h-[44px] rounded-2xl text-sm font-bold flex items-center gap-2 hover:bg-gray-50 transition shadow-sm active:scale-95">
+            {!isIce && (<>
+            <button onClick={() => setShowImportModal(true)} className="bg-white border border-gray-200 text-gray-700 px-4 py-3 min-h-[44px] rounded-2xl text-sm font-bold flex items-center gap-2 hover:bg-gray-50 transition shadow-sm active:scale-95">
                 <UploadCloud size={18}/> Importar productos
             </button>
             <button onClick={exportProducts} disabled={exporting} className="bg-white border border-gray-200 text-gray-700 px-4 py-3 min-h-[44px] rounded-2xl text-sm font-bold flex items-center gap-2 hover:bg-gray-50 transition shadow-sm active:scale-95 disabled:opacity-50">
                 {exporting ? <Loader2 size={18} className="animate-spin"/> : <Download size={18}/>} Exportar productos
             </button>
+            </>)}
             <button onClick={openCreateModal} className="bg-fresco text-white px-6 py-3 rounded-2xl font-bold flex items-center gap-2 hover:bg-[#17A06D] transition shadow-lg active:scale-95">
                 <Plus size={20}/> <span className="hidden lg:inline">Nuevo Producto</span>
             </button>
@@ -705,12 +715,11 @@ const maxProds = maxProductsForPlan(currentPlan);
 
       </div>
 
-{/* --- PANEL HELADERÍA (Soft Premium / Visual Grid) --- */}
-{activeTab === 'products' && restaurantId && ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
+
 {/* --- LISTADO DE PRODUCTOS CORREGIDO --- */}
-{activeTab === 'products' && !isIce && (
+{activeTab === 'products' && (
     <div className="mt-6">
-        {gastroProducts.length === 0 ? (
+        {listProducts.length === 0 ? (
             <div className="bg-white border-2 border-dashed border-gray-200 rounded-2xl p-16 text-center text-gray-500">
                  No hay productos aún.
             </div>
@@ -728,7 +737,7 @@ const maxProds = maxProductsForPlan(currentPlan);
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50">
-                            {gastroProducts.map((p) => (
+                            {listProducts.map((p) => (
                                 <tr key={p.id} className="hover:bg-slate-50/50 group transition-colors">
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-3 text-left">
@@ -802,7 +811,7 @@ const maxProds = maxProductsForPlan(currentPlan);
             ) : (
                 /* VISTA EN CUADRICULA (GRID) */
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {gastroProducts.map((p) => (
+                    {listProducts.map((p) => (
                         <div key={p.id} className={`bg-white border rounded-2xl overflow-hidden group hover:shadow-lg transition ${p.es_destacado ? 'ring-2 ring-amber-400' : ''}`}>
   <div className="aspect-square bg-gray-100 relative overflow-hidden group">
   {p.es_destacado && (
@@ -932,7 +941,7 @@ const maxProds = maxProductsForPlan(currentPlan);
             </div>
             <table className="w-full text-left text-sm">
                 <tbody className="divide-y">
-                    {categories.filter(c => c.name.toLowerCase() !== 'general').map((c) => (
+                    {catsView.filter(c => c.name.toLowerCase() !== 'general').map((c) => (
                         <tr key={c.id} className="hover:bg-gray-50 transition">
                             <td className="px-6 py-4 font-bold text-gray-700 uppercase tracking-tighter italic">{c.name}</td>
                             <td className="px-6 py-4 text-right flex justify-end gap-2">
@@ -956,13 +965,13 @@ const maxProds = maxProductsForPlan(currentPlan);
               {(currentPlan === 'light' || currentPlan === 'go' || isAdmin) && currentPlan !== 'plus' && (
     <div className="flex flex-col items-end mr-2">
         <div className="flex items-center gap-2">
-            <span className={`text-[10px] font-black ${gastroProducts.length >= maxProds ? 'text-alert' : 'text-gray-400'}`}>
-                {gastroProducts.length}/{maxProds}
+            <span className={`text-[10px] font-black ${listProducts.length >= maxProds ? 'text-alert' : 'text-gray-400'}`}>
+                {listProducts.length}/{maxProds}
             </span>
             <div className="w-16 h-1 bg-gray-100 rounded-full overflow-hidden">
                 <div 
-                    className={`h-full transition-all duration-500 ${gastroProducts.length >= maxProds ? 'bg-alert' : currentPlan === 'go' ? 'bg-fresco' : 'bg-fresco'}`}
-                    style={{ width: `${Math.min((gastroProducts.length / maxProds) * 100, 100)}%` }}
+                    className={`h-full transition-all duration-500 ${listProducts.length >= maxProds ? 'bg-alert' : currentPlan === 'go' ? 'bg-fresco' : 'bg-fresco'}`}
+                    style={{ width: `${Math.min((listProducts.length / maxProds) * 100, 100)}%` }}
                 />
             </div>
         </div>
@@ -1087,7 +1096,7 @@ const maxProds = maxProductsForPlan(currentPlan);
     )}
 
 {/* TOGGLE: TIPO DE VENTA POR PRODUCTO */}
-<div>
+<div className={isIce ? 'hidden' : ''}>
   <label className="text-xs font-bold text-gray-700 uppercase mb-2 block ml-1 tracking-wider text-left">Tipo de venta</label>
   <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl">
     <button
@@ -1233,7 +1242,7 @@ const maxProds = maxProductsForPlan(currentPlan);
                 className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:bg-white focus:border-fresco transition-all appearance-none cursor-pointer"
             >
                 <option value="">Seleccionar categoría...</option>
-                {categories.filter(c => c.name.toLowerCase() !== 'general').map(cat => (
+                {catsView.filter(c => c.name.toLowerCase() !== 'general').map(cat => (
                     <option key={cat.id} value={cat.id}>{cat.name}</option>
                 ))}
             </select>
@@ -1246,7 +1255,7 @@ const maxProds = maxProductsForPlan(currentPlan);
 </div>
 
                         {/* 3. SECCIÓN DE ADICIONALES (EXTRAS) */}
-                        <div className="pt-2 border-t border-gray-50">
+                        <div className={`pt-2 border-t border-gray-50 ${isIce ? 'hidden' : ''}`}>
                             <label className="text-xs font-bold text-gray-700 uppercase mb-3 flex items-center gap-2">
                                 <span className="bg-[#E8F7F1] p-1 rounded text-fresco"><Layers size={14}/></span> 
                                 Adicionales Disponibles
@@ -1392,9 +1401,9 @@ const maxProds = maxProductsForPlan(currentPlan);
 
       {showImportModal && (
         <ProductsImportModal
-          existing={gastroProducts.map((p: any) => ({ name: String(p.name ?? ''), category: categories.find((c: any) => c.id === p.category_id)?.name ?? null }))}
-          hasFeatured={gastroProducts.some((p: any) => p.es_destacado === true)}
-          currentCount={gastroProducts.length}
+          existing={listProducts.map((p: any) => ({ name: String(p.name ?? ''), category: categories.find((c: any) => c.id === p.category_id)?.name ?? null }))}
+          hasFeatured={listProducts.some((p: any) => p.es_destacado === true)}
+          currentCount={listProducts.length}
           maxProds={maxProds}
           isAdmin={isAdmin}
           onClose={() => setShowImportModal(false)}
