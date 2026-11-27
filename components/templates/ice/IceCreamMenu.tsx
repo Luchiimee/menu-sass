@@ -220,6 +220,12 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
 export default function IceCreamMenu({ variant, restaurant, products, categories = [], fetchedExtras = [], isOpen = true, isMockup = false, setShowInfo, mesaLabel = null, onAddToCart }: Props) {
   const T = themeFor(variant, restaurant);
   const [closed, setClosed] = useState(false);
+  const [pick, setPick] = useState<any>(null);
+  const hasSizes = (p: any) => p.sale_type === 'peso' && Array.isArray(p.variations) && p.variations.length > 0;
+  const addSized = (p: any, v: any, idx: number) => {
+    onAddToCart({ ...p, id: `${p.id}-${idx}`, name: `${p.name} (${v.label})`, price: Number(v.price) }, 1, []);
+    setPick(null);
+  };
   const builders = (products || []).filter(isIceCreamProduct);
   const others = (products || []).filter((p: any) => p && p.id && !isIceCreamProduct(p));
   // El menú propio de la heladería se ordena por categoría (Cafetería, Tortas, Bebidas…).
@@ -290,7 +296,7 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <span className="font-black text-sm" style={{ color: T.name }}>{price.isFrom ? 'Desde ' : ''}{money(price.amount)}</span>
-                      <button aria-label={`Agregar ${p.name}`} onClick={() => { if (!isOpen && !isMockup) return setClosed(true); onAddToCart({ ...p, price: price.amount }, 1, []); }} className="w-9 h-9 rounded-xl flex items-center justify-center active:scale-90 transition-all" style={{ background: T.btnBg, color: T.btnText }}><Plus size={16} strokeWidth={3} /></button>
+                      <button aria-label={`Agregar ${p.name}`} onClick={() => { if (!isOpen && !isMockup) return setClosed(true); if (hasSizes(p)) return setPick(p); onAddToCart({ ...p, price: price.amount }, 1, []); }} className="w-9 h-9 rounded-xl flex items-center justify-center active:scale-90 transition-all" style={{ background: T.btnBg, color: T.btnText }}><Plus size={16} strokeWidth={3} /></button>
                     </div>
                   </div>
                 );
@@ -298,6 +304,23 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
             </div>
           </section>
         ))}
+
+        {pick && (
+          <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center">
+            <div className="absolute inset-0 bg-black/55" onClick={() => setPick(null)} />
+            <div className="relative w-full max-w-md bg-white text-[#2B1B22] rounded-t-[2rem] sm:rounded-[2rem] p-6">
+              <h3 className="font-black text-xl leading-tight mb-4">{pick.name}</h3>
+              <div className="space-y-2">
+                {pick.variations.map((v: any, idx: number) => (
+                  <button key={idx} onClick={() => addSized(pick, v, idx)} className="w-full flex items-center justify-between px-4 h-12 rounded-2xl border-2 border-gray-200 font-bold active:scale-[0.98] transition">
+                    <span>{v.label}</span><span>{money(Number(v.price))}</span>
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => setPick(null)} className="w-full h-11 mt-3 text-sm font-bold text-gray-400">Cancelar</button>
+            </div>
+          </div>
+        )}
       </main>
 
       {!isMockup && <CartFooter restaurant={restaurant} />}

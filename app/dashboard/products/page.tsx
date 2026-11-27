@@ -529,7 +529,8 @@ if (loading) return (
 // Heladería y gastronomía tienen cartas separadas: al cambiar de plantilla las otras quedan guardadas pero ocultas.
 const isIce = ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '');
 const listProducts = isIce ? products.filter((p: any) => p.menu_kind === 'helado' && !isIceCreamProduct(p)) : products.filter((p: any) => p.menu_kind !== 'helado');
-const hiddenCount = products.filter((p: any) => (p.menu_kind === 'helado') !== isIce).length;
+const hiddenProducts = products.filter((p: any) => (p.menu_kind === 'helado') !== isIce);
+
 const catsView = categories.filter((c: any) => (c.menu_kind === 'helado') === isIce);
 const isNoPhotoTemplate = selectedTemplate && templatesSinFoto.some(t => selectedTemplate.toLowerCase().includes(t));
 
@@ -608,7 +609,7 @@ const maxProds = maxProductsForPlan(currentPlan);
 
        {/* --- BARRA DE HERRAMIENTAS Y BÚSQUEDA --- */}
       <div className="mt-8 flex flex-col gap-6">
-       {activeTab === 'products' && hiddenCount > 0 && (<div className="flex items-start gap-2 px-4 py-3 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-medium text-gray-500"><Info size={14} className="shrink-0 mt-0.5"/><span>Tenés <b>{hiddenCount}</b> producto{hiddenCount > 1 ? 's' : ''} {isIce ? 'de gastronomía' : 'de heladería'} guardado{hiddenCount > 1 ? 's' : ''}. No se muestran ni se pueden editar con esta plantilla; vuelven cuando elijas una {isIce ? 'de gastronomía' : 'de heladería'} en <Link href="/dashboard/templates" className="font-bold text-fresco hover:underline">Plantillas</Link>.</span></div>)}
+       
 {activeTab === 'products' && (
     <div className="flex flex-wrap items-center justify-between gap-4 animate-in fade-in duration-300">
         <div className="relative flex-1 max-w-xl flex items-center gap-3">
@@ -715,6 +716,9 @@ const maxProds = maxProductsForPlan(currentPlan);
       </div>
 
 
+{/* --- PANEL HELADERÍA: antes del resto del menú --- */}
+{activeTab === 'products' && restaurantId && ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
+{isIce && activeTab === 'products' && listProducts.length > 0 && (<h3 className="mt-10 text-lg font-extrabold text-gray-900">Resto del menú</h3>)}
 {/* --- LISTADO DE PRODUCTOS CORREGIDO --- */}
 {activeTab === 'products' && (
     <div className="mt-6">
@@ -898,8 +902,22 @@ const maxProds = maxProductsForPlan(currentPlan);
     </div>
 )}
      
-            {/* --- PANEL HELADERÍA: debajo de los productos --- */}
-{activeTab === 'products' && restaurantId && ['icecream-v1', 'visualgrid'].includes(selectedTemplate || '') && (<div className="mt-10"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
+            
+{/* --- PRODUCTOS GUARDADOS DE OTRO RUBRO (grises, no editables) --- */}
+{activeTab === 'products' && hiddenProducts.length > 0 && (
+  <div className="mt-10">
+    <h3 className="text-sm font-extrabold text-gray-400 uppercase tracking-wide">Guardados de {isIce ? 'gastronomía' : 'heladería'} · {hiddenProducts.length}</h3>
+    <p className="text-xs text-gray-400 font-medium mt-1 mb-4">No se muestran ni se pueden editar con esta plantilla. Vuelven cuando elijas una de {isIce ? 'gastronomía' : 'heladería'} en <Link href="/dashboard/templates" className="font-bold text-gray-500 hover:underline">Plantillas</Link>.</p>
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+      {hiddenProducts.map((p: any) => (
+        <button key={p.id} type="button" onClick={() => showToast(`Es un producto de ${isIce ? 'gastronomía' : 'heladería'}: con esta plantilla no se muestra ni se edita. Elegí otra plantilla para usarlo.`)} className="text-left bg-white border border-gray-200 rounded-2xl overflow-hidden opacity-45 grayscale cursor-not-allowed">
+          {p.image_url && <img src={p.image_url} alt="" className="w-full aspect-[4/3] object-cover" />}
+          <div className="p-3"><p className="text-sm font-bold text-gray-700 truncate">{p.name}</p><p className="text-xs font-bold text-gray-500">$ {p.price}</p></div>
+        </button>
+      ))}
+    </div>
+  </div>
+)}
 
 {activeTab === 'extras' && (
                 <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
@@ -1098,7 +1116,7 @@ const maxProds = maxProductsForPlan(currentPlan);
     )}
 
 {/* TOGGLE: TIPO DE VENTA POR PRODUCTO */}
-<div className={isIce ? 'hidden' : ''}>
+<div>
   <label className="text-xs font-bold text-gray-700 uppercase mb-2 block ml-1 tracking-wider text-left">Tipo de venta</label>
   <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl">
     <button
