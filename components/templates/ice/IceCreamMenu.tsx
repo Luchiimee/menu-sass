@@ -102,7 +102,7 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
     if (!v || size === null) return;
     const extras = pickedOf(c).map((id) => {
       const f = flavors.find((x: any) => String(x.id) === id);
-      return { id, name: f?.name || '', price: 0, quantity: c[id] };
+      return { id, name: f?.name || '', price: 0, quantity: c[id], flavor: true };
     });
     onAddToCart({ ...product, id: `${product.id}-${size}`, name: `${product.name} (${v.label})`, price: Number(v.price) }, 1, extras);
     setCounts({}); setConfirmOne(false); setSearch('');

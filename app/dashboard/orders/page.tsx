@@ -1160,8 +1160,8 @@ useEffect(() => {
                                     </div>
                                     {item.extrasList?.map((extra: any, j: number) => (
                                         <div key={j} className="pl-3 mt-0.5 flex justify-between text-[10px] text-gray-400 font-bold italic">
-                                            <span>+ {extra.quantity} {extra.name} (por unidad)</span>
-                                            <span>${extra.price * extra.quantity * item.quantity}</span>
+                                            <span>+ {extra.quantity} {extra.name}{extra.price > 0 ? ' (por unidad)' : ''}</span>
+                                            {extra.price > 0 && <span>${extra.price * extra.quantity * item.quantity}</span>}
                                         </div>
                                     ))}
                                 </div>

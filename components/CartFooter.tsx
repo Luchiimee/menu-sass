@@ -1530,7 +1530,9 @@ if (telCliente.trim()) {
         cart.forEach((item: any) => { 
             mensaje += `✅ *${item.quantity}x ${item.name}*\n`; 
             if (item.extrasList?.length > 0) {
-                item.extrasList.forEach((ex: any) => {
+                const sabores = item.extrasList.filter((ex: any) => ex.flavor);
+                if (sabores.length > 0) mensaje += `      _Sabores: ${sabores.map((ex: any) => `${ex.quantity}x ${ex.name}`).join(', ')}_\n`;
+                item.extrasList.filter((ex: any) => !ex.flavor).forEach((ex: any) => {
                     mensaje += `      _Extra: ${ex.quantity}x ${ex.name} por unidad (${formatPrice(ex.price)} c/u)_\n`; 
                 });
             }
@@ -1690,7 +1692,12 @@ return (
                                     <button onClick={() => updateQuantity(item.uniqueId, item.quantity + 1)} className="w-9 h-9 flex items-center justify-center bg-green-600 rounded-full text-white active:scale-75"><Plus size={16} strokeWidth={3}/></button>
                                 </div>
                             </div>
-                            {item.extrasList?.map((ex: any) => (
+                            {item.extrasList?.some((ex: any) => ex.flavor) && (
+                                <p className="pl-3 pt-2 mt-1.5 border-t border-dashed border-slate-100 text-[11px] leading-snug text-slate-500 font-bold">
+                                    {item.extrasList.filter((ex: any) => ex.flavor).map((ex: any) => `${ex.name}${ex.quantity > 1 ? ` ×${ex.quantity}` : ''}`).join(' · ')}
+                                </p>
+                            )}
+                            {item.extrasList?.filter((ex: any) => !ex.flavor).map((ex: any) => (
                                 <div key={ex.id} className="flex justify-between items-center pl-3 py-1.5 mt-1.5 border-t border-dashed border-slate-100">
                                     <div className="flex flex-col flex-1"><span className="text-[11px] text-slate-500 font-bold">+ {ex.name} <span className="font-medium text-slate-400">(por unidad)</span></span><span className="text-[10px] text-green-600 font-bold">{formatPrice(ex.price)} c/u</span></div>
                                     <div className="flex items-center gap-2 mr-1">
