@@ -237,7 +237,8 @@ const handleNotificarPagoMesa = async (metodo: string) => {
         Array.from(el.children).forEach((c) => ro.observe(c));
         const t = setTimeout(check, 700);
         return () => { el.removeEventListener('scroll', check); ro.disconnect(); clearTimeout(t); };
-    }, [showSuccessScreen, orderStatus, metodoEnvio]);
+    // El seguimiento aparece recién al enviar el pedido (activeOrderId / isVisible): hay que volver a medir entonces.
+    }, [showSuccessScreen, orderStatus, metodoEnvio, activeOrderId, isVisible]);
     const [nroMesa, setNroMesa] = useState(mesaLabel || '')
     const [availableTables, setAvailableTables] = useState<Table[]>([]);
 
