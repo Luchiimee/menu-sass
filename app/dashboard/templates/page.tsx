@@ -176,18 +176,19 @@ pop: {
     card_name: '#FFF4E6', card_desc: '#B9A898', card_price: '#A8C686',
     btn_bg: '#A8C686', btn_text: '#1D1411', promo: '#2A1D18', promo_text: '#A8C686', banner: false
   },
-  'icecream-v1': { 
-    theme: '#6366f1',        // Indigo moderno
-    bg: '#f8fafc',           // Blanco Slate muy limpio
-    text: '#0f172a',         // Texto casi negro
-    desc: '#64748b',         // Gris Slate
-    card_name: '#0f172a',    
-    card_desc: '#64748b', 
-    card_price: '#6366f1',   
-    btn_bg: '#6366f1', 
-    btn_text: '#ffffff', 
-    promo: '#eef2ff',     
-    promo_text: '#4f46e5',   
+  'icecream-v1': {
+    theme: '#D6336C',        // Frambuesa (igual que la galería)
+    bg: '#FFF7F2',           // Crema
+    card: '#FFFFFF',
+    text: '#2B1B22',
+    desc: '#8A6B76',
+    card_name: '#2B1B22',
+    card_desc: '#8A6B76',
+    card_price: '#D6336C',
+    btn_bg: '#D6336C',
+    btn_text: '#FFFFFF',
+    promo: '#FDE8EF',
+    promo_text: '#D6336C',
     banner: false
   },
  'alterna-pro': {
