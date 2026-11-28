@@ -73,6 +73,8 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
   // Sin tamaño preseleccionado (en la galería sí, para que el mockup muestre los sabores).
   const [size, setSize] = useState<number | null>(isMockup ? 0 : null);
   const [cat, setCat] = useState('');
+  const [nudge, setNudge] = useState(false);
+  const sizesRef = useRef<HTMLDivElement | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [search, setSearch] = useState('');
   const [confirmOne, setConfirmOne] = useState(false);
@@ -115,6 +117,11 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
     add(c);
   };
   const inc = (f: any) => {
+    if (!v) {
+      sizesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setNudge(true); setTimeout(() => setNudge(false), 1400);
+      return;
+    }
     if (f.is_available === false || full) return;
     const next = { ...counts, [f.id]: (counts[f.id] || 0) + 1 };
     setCounts(next);
@@ -126,7 +133,7 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
   const Step = ({ f }: any) => {
     const n = counts[f.id] || 0;
     const off = f.is_available === false;
-    const disabled = off || full;
+    const disabled = off || full || !v;
     return (
       <div className="flex items-center gap-1.5">
         {n > 0 && (
@@ -148,7 +155,7 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
       {product.description && <p className="text-xs mb-3" style={{ color: T.muted }}>{product.description}</p>}
 
       <p className="text-[11px] font-black uppercase tracking-widest mb-2" style={{ color: T.muted }}>1 · Elegí el tamaño</p>
-      <div className="grid gap-2 mb-5" style={{ gridTemplateColumns: `repeat(${Math.min(variations.length, 4)}, minmax(0,1fr))` }}>
+      <div ref={sizesRef} className="grid gap-2 mb-5 rounded-2xl transition-shadow" style={{ boxShadow: nudge ? `0 0 0 3px ${T.accent}` : 'none', gridTemplateColumns: `repeat(${Math.min(variations.length, 4)}, minmax(0,1fr))` }}>
         {variations.map((x, i) => {
           const on = i === size;
           return (
@@ -162,23 +169,21 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
         })}
       </div>
 
-      {v ? (
-        <>
       <div className="pt-2 pb-2.5 mb-2">
         <div className="flex items-center justify-between gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-baseline justify-between mb-1">
               <p className="text-[11px] font-black uppercase tracking-widest" style={{ color: T.muted }}>2 · Elegí los sabores</p>
-              <span className="font-black text-sm" style={{ color: T.grid ? T.accent : T.name }}>{total} de {max}</span>
+              <span className="font-black text-sm" style={{ color: T.grid ? T.accent : T.name }}>{v ? `${total} de ${max}` : 'Elegí un tamaño'}</span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden" style={{ background: T.track }}>
-              <div className="h-full rounded-full transition-all" style={{ width: `${(total / max) * 100}%`, background: T.accent }} />
+              <div className="h-full rounded-full transition-all" style={{ width: `${max ? (total / max) * 100 : 0}%`, background: T.accent }} />
             </div>
           </div>
         </div>
       </div>
       <p className="text-xs mb-3" style={{ color: T.muted }}>
-        {min === max ? `Elegí ${max} sabor${max > 1 ? 'es' : ''}.` : `Elegí de ${min} a ${max} sabores.`} Podés repetir el mismo.
+        {!v ? 'Elegí primero el tamaño para empezar a sumar sabores.' : <>{min === max ? `Elegí ${max} sabor${max > 1 ? 'es' : ''}.` : `Elegí de ${min} a ${max} sabores.`} Podés repetir el mismo.</>}
       </p>
 
       {catNames.length > 1 && (
@@ -247,10 +252,6 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
       {groups.length === 0 && <p className="text-center text-xs py-6 font-bold" style={{ color: T.muted }}>No encontramos ese sabor.</p>}
 
 
-        </>
-      ) : (
-        <p className="text-xs font-semibold text-center py-3" style={{ color: T.muted }}>Elegí un tamaño para ver los sabores.</p>
-      )}
 
       {total > 0 && !confirmOne && (
         <div className="fixed bottom-5 z-40 flex items-center gap-3 pl-4 pr-1.5 h-14 rounded-2xl shadow-2xl border"
