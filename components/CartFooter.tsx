@@ -761,7 +761,7 @@ const handleCallWaiter = async () => {
                           alt=""
                           className={`mb-2 w-[calc(100%+3rem)] -mx-6 ${
                             metodoEnvio === 'retiro'
-                              ? 'h-[30vh] min-h-[170px] max-h-[300px] object-cover object-bottom'
+                              ? 'h-[34vh] min-h-[190px] max-h-[330px] object-contain object-bottom'
                               : metodoEnvio === 'delivery'
                               ? 'h-[40vh] min-h-[230px] max-h-[400px] object-cover object-top'
                               : 'h-[36vh] min-h-[210px] max-h-[380px] object-cover object-top'
