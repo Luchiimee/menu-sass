@@ -229,7 +229,7 @@ const handleNotificarPagoMesa = async (metodo: string) => {
     useEffect(() => {
         const el = trackRef.current;
         if (!el) { setMoreBelow(false); hintedRef.current = false; return; }
-        const check = () => setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 16);
+        const check = () => setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
         check();
         el.addEventListener('scroll', check);
         const ro = new ResizeObserver(check);
@@ -760,12 +760,12 @@ const handleCallWaiter = async () => {
                         <img
                           src={metodoEnvio === 'delivery' ? '/delivery-hero.png' : metodoEnvio === 'retiro' ? '/retiro-hero.png' : '/mesa-hero.png'}
                           alt=""
-                          className={`mb-2 w-[calc(100%+3rem)] -mx-6 ${
+                          className={`mb-2 ${
                             metodoEnvio === 'retiro'
-                              ? 'h-[34vh] min-h-[190px] max-h-[330px] object-contain object-bottom'
+                              ? 'w-[calc(100%+3rem)] -mx-6 h-[34vh] min-h-[190px] max-h-[330px] object-contain object-bottom'
                               : metodoEnvio === 'delivery'
-                              ? 'h-[40vh] min-h-[230px] max-h-[400px] object-cover object-top'
-                              : 'h-[36vh] min-h-[210px] max-h-[380px] object-cover object-top'
+                              ? 'w-[82%] mx-auto h-[34vh] min-h-[200px] max-h-[340px] object-cover object-top'
+                              : 'w-[calc(100%+3rem)] -mx-6 h-[36vh] min-h-[210px] max-h-[380px] object-cover object-top'
                           }`}
                         />
 
