@@ -117,7 +117,8 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
   const go = (c: Record<string, number> = counts) => {
     if (!isOpen && !isMockup) return onClosed();
     if (sumCounts(c) < min) return;
-    if (pickedOf(c).length === 1 && sumCounts(c) > 1) { setCounts(c); return setConfirmOne(true); }
+    // Antes de sumar: confirmar si pidió un solo gusto o menos sabores que el máximo del tamaño.
+    if ((pickedOf(c).length === 1 && sumCounts(c) > 1) || sumCounts(c) < max) { setCounts(c); return setConfirmOne(true); }
     add(c);
   };
   const inc = (f: any) => {
@@ -277,15 +278,15 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
         </div>
       )}
 
-      {confirmOne && lone && (
+      {confirmOne && v && (
         <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center">
           <div className="absolute inset-0 bg-black/55" onClick={() => setConfirmOne(false)} />
           <div className="relative w-full max-w-md bg-white text-[#2B1B22] rounded-t-[2rem] sm:rounded-[2rem] p-6 animate-in slide-in-from-bottom duration-300">
             <div className="w-12 h-12 rounded-2xl bg-[#FDE8EF] text-[#D6336C] flex items-center justify-center mb-3"><AlertCircle size={26} /></div>
-            <h3 className="font-black text-xl leading-tight mb-2">Estás pidiendo un solo gusto</h3>
-            <p className="text-[15px] leading-snug text-[#5B4350] mb-5">Se te va a enviar {v.label} de {lone.name} solamente. ¿Estás de acuerdo?</p>
-            <button onClick={() => add()} className="w-full h-12 rounded-2xl bg-[#D6336C] text-white font-black mb-2.5">Sí, es lo que quiero</button>
-            <button onClick={() => setConfirmOne(false)} className="w-full h-12 rounded-2xl border border-[#F0C9D6] font-bold">Cambiar sabores</button>
+            <h3 className="font-black text-xl leading-tight mb-2">{lone ? 'Estás pidiendo un solo gusto' : `Estás pidiendo ${total} ${total === 1 ? 'sabor' : 'sabores'}`}</h3>
+            <p className="text-[15px] leading-snug text-[#5B4350] mb-5">{lone ? `Se te va a enviar ${v.label} de ${lone.name} solamente. ¿Estás de acuerdo?` : `Elegiste ${total} de ${max} sabores posibles para ${v.label}. ¿Querés continuar así?`}</p>
+            <button onClick={() => add()} className="w-full h-12 rounded-2xl bg-[#D6336C] text-white font-black mb-2.5">Sí, continuar</button>
+            <button onClick={() => setConfirmOne(false)} className="w-full h-12 rounded-2xl border border-[#F0C9D6] font-bold">Elegir más sabores</button>
           </div>
         </div>
       )}
