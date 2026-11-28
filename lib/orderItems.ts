@@ -9,7 +9,7 @@ export type OrderLineInput = {
   name: string;
   unitBase: number;
   quantity: number;
-  extras: { extraId: string; name: string; price: number; qty: number }[];
+  extras: { extraId: string; name: string; price: number; qty: number; flavor?: boolean }[];
 };
 
 export function buildOrderItems(lines: OrderLineInput[]) {
@@ -21,7 +21,7 @@ export function buildOrderItems(lines: OrderLineInput[]) {
       price: l.unitBase,
       quantity: l.quantity,
       uniqueId: `${id}-${i + 1}`,
-      extrasList: (l.extras || []).map((e) => ({ id: e.extraId, name: e.name, price: e.price, quantity: e.qty })),
+      extrasList: (l.extras || []).map((e) => ({ id: e.extraId, name: e.name, price: e.price, quantity: e.qty, ...(e.flavor ? { flavor: true } : {}) })),
     };
   });
 }

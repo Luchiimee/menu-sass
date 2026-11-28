@@ -121,7 +121,7 @@ function buildItems(lines: any[]) {
       price: l.unitBase,
       quantity: l.quantity,
       uniqueId: `${id}-${i + 1}`,
-      extrasList: (l.extras || []).map((e: any) => ({ id: e.extraId, name: e.name, price: e.price, quantity: e.qty })),
+      extrasList: (l.extras || []).map((e: any) => ({ id: e.extraId, name: e.name, price: e.price, quantity: e.qty, ...(e.flavor ? { flavor: true } : {}) })),
     };
   });
 }

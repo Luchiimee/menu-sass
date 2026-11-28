@@ -73,7 +73,7 @@ export type PricedLine = {
   variationIndex: number | null;
   name: string;
   unitBase: number;
-  extras: { extraId: string; name: string; price: number; qty: number }[];
+  extras: { extraId: string; name: string; price: number; qty: number; flavor?: boolean }[];
   quantity: number;
   lineTotal: number;
 };
@@ -364,7 +364,7 @@ export async function computeOrderTotal(
   let links = new Set<string>();
   if (extraIds.length > 0) {
     const extras: any[] = unwrap(
-      await db.from('extras').select('id, restaurant_id, name, price, is_available').in('id', extraIds),
+      await db.from('extras').select('id, restaurant_id, name, price, is_available, category').in('id', extraIds),
       'extras'
     );
     extraById = new Map(extras.map((e) => [String(e.id), e]));
@@ -426,7 +426,7 @@ export async function computeOrderTotal(
       ) {
         throw new CheckoutError('extra_invalido');
       }
-      return { extraId: String(extra.id), name: String(extra.name ?? ''), price, qty: e.qty };
+      return { extraId: String(extra.id), name: String(extra.name ?? ''), price, qty: e.qty, ...(String(extra.category ?? '').trim() ? { flavor: true } : {}) };
     });
 
     // (precio + Σ extra.precio × extra.qtyPorUnidad) × cantidad
