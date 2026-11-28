@@ -78,6 +78,8 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [search, setSearch] = useState('');
   const [confirmOne, setConfirmOne] = useState(false);
+  const [fly, setFly] = useState<string | null>(null);
+  const { cart: cartLines } = useCart();
   const v = size !== null ? variations[size] : null;
   const { min, max } = v ? sizeLimits(v) : { min: 1, max: 0 };
   const total = sumCounts(counts);
@@ -107,6 +109,7 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
       return { id, name: f?.name || '', price: 0, quantity: c[id], flavor: true };
     });
     onAddToCart({ ...product, id: `${product.id}-${size}`, name: `${product.name} (${v.label})`, price: Number(v.price) }, 1, extras);
+    setFly(`${sumCounts(c)} de ${max}`); setTimeout(() => setFly(null), 650);
     // Cada helado empieza de cero: sin tamaño ni sabores elegidos.
     setCounts({}); setConfirmOne(false); setSearch(''); setSize(isMockup ? 0 : null);
   };
@@ -254,13 +257,23 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
 
 
 
-      {total > 0 && !confirmOne && (
-        <div className="fixed top-4 z-[60] flex items-center gap-3 pl-4 pr-1.5 h-14 rounded-2xl shadow-2xl border"
-          style={{ left: 0, right: 0, margin: '0 auto', width: 'fit-content', background: T.card, borderColor: T.cardBorder, color: T.name }}>
-          <span className="font-black text-sm whitespace-nowrap">{total} de {max}</span>
-          {ok && total < max
-            ? <button onClick={() => go()} className="h-11 px-4 rounded-xl font-black text-sm active:scale-95 transition-all whitespace-nowrap" style={{ background: T.btnBg, color: T.btnText }}>Agregar · {money(Number(v.price))}</button>
-            : <span className="text-[11px] font-semibold pr-3" style={{ color: T.muted }}>Elegí {min - total > 0 ? `${min - total} más` : ''}</span>}
+      {(total > 0 || fly) && !confirmOne && (
+        <div className="fixed inset-x-0 z-[105] pointer-events-none flex justify-center" style={{ bottom: (cartLines?.length || 0) > 0 ? '6.75rem' : '1.5rem' }}>
+          <style>{`@keyframes iceFly{0%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(${(cartLines?.length || 0) > 0 ? 70 : 0}px) scale(.2);opacity:0}}`}</style>
+          <div className="w-full max-w-md px-6 flex justify-end">
+            {fly ? (
+              <div className="h-11 px-4 rounded-full flex items-center font-black text-sm shadow-2xl whitespace-nowrap" style={{ background: T.btnBg, color: T.btnText, animation: 'iceFly .6s ease-in forwards', transformOrigin: 'right center' }}>{fly}</div>
+            ) : ok && total < max ? (
+              <button onClick={() => go()} className="pointer-events-auto h-11 pl-3 pr-4 rounded-full flex items-center gap-2 font-black text-sm shadow-2xl active:scale-95 transition-all whitespace-nowrap" style={{ background: T.btnBg, color: T.btnText }}>
+                <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs" style={{ background: 'rgba(0,0,0,.15)' }}>{total}</span>
+                Agregar
+              </button>
+            ) : (
+              <div className="h-11 px-4 rounded-full flex items-center gap-2 font-black text-sm shadow-2xl border whitespace-nowrap" style={{ background: T.card, borderColor: T.cardBorder, color: T.name }}>
+                {total} de {max}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -309,7 +322,10 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
     const ch = p.ice_channel || 'both';
     return isMockup || ch === 'both' || (isMesa ? ch === 'mesa' : ch === 'delivery');
   });
-  const others = (products || []).filter((p: any) => p && p.id && !isIceCreamProduct(p));
+  const others = (products || []).filter((p: any) => p && p.id && !isIceCreamProduct(p)).filter((p: any) => {
+    const ch = p.ice_channel || 'both';
+    return isMockup || ch === 'both' || (isMesa ? ch === 'mesa' : ch === 'delivery');
+  });
   // El menú propio de la heladería se ordena por categoría (Cafetería, Tortas, Bebidas…).
   const otherGroups: [string, any[]][] = (() => {
     const order = (categories || []).filter((c: any) => (c.name || '').toLowerCase() !== 'general');

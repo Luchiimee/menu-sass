@@ -60,7 +60,8 @@ const [formData, setFormData] = useState({
   category_id: '',
   sale_type: 'unidad' as 'unidad' | 'peso',
   variations: [] as { label: string, price: string, is_featured?: boolean }[],
-  es_destacado: false
+  es_destacado: false,
+  ice_channel: 'both'
 });
 
 // Templates que soportan "Producto Destacado" vía es_destacado — sumar acá cuando otro template lo adopte
@@ -212,7 +213,8 @@ const openCreateModal = () => {
       name: '', description: '', price: '', image_url: '', video_url: '', category_id: '',
       sale_type: 'unidad',
       variations: [],
-      es_destacado: false
+      es_destacado: false,
+      ice_channel: 'both'
     });
     setSelectedExtras([]); 
     setShowModal(true);
@@ -229,7 +231,8 @@ const openEditModal = async (product: any) => {
         category_id: product.category_id || '',
         sale_type: product.sale_type || 'unidad',
         variations: product.variations || [],
-        es_destacado: product.es_destacado || false
+        es_destacado: product.es_destacado || false,
+        ice_channel: product.ice_channel || 'both'
     });
     setSelectedExtras([]); 
     const { data: rels } = await supabase.from('product_extras').select('extra_id').eq('product_id', product.id);
@@ -366,7 +369,8 @@ const openEditModal = async (product: any) => {
             category_id: formData.category_id || null,
             sale_type: formData.sale_type,
             variations: formData.variations,
-            es_destacado: formData.es_destacado
+            es_destacado: formData.es_destacado,
+            ...(isIce ? { ice_channel: formData.ice_channel } : {})
         };
 
         if (editingId) {
@@ -1125,6 +1129,18 @@ const maxProds = maxProductsForPlan(currentPlan);
       </button>
     </div>
     )}
+
+{isIce && (
+<div>
+  <label className="text-xs font-bold text-gray-700 uppercase mb-2 block ml-1 tracking-wider text-left">¿Dónde se vende?</label>
+  <select value={formData.ice_channel} onChange={e => setFormData({ ...formData, ice_channel: e.target.value })} className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold outline-none">
+    <option value="both">Delivery y en el local</option>
+    <option value="delivery">Solo delivery / retiro</option>
+    <option value="mesa">Solo en el local (mesa)</option>
+  </select>
+  <p className="text-[11px] text-gray-400 font-medium mt-1 ml-1 text-left">Ej.: un cucurucho vacío solo delivery; el cucurucho con bochas solo en el local.</p>
+</div>
+)}
 
 {/* TOGGLE: TIPO DE VENTA POR PRODUCTO */}
 <div>

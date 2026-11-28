@@ -76,6 +76,7 @@ function ArmadorCard({ product, supabase, products, setProducts, notify, onRemov
           <p className="text-xs text-gray-500 font-medium mt-0.5">Tamaños, precio y cuántos sabores puede elegir el cliente en cada uno.</p>
         </div>
         <div className="flex items-center gap-2">
+          <span className="text-[10px] font-black uppercase tracking-wider text-gray-400">¿Dónde se vende?</span>
           <select value={product.ice_channel || 'both'} onChange={e => patchProduct({ ice_channel: e.target.value })} className="text-xs font-bold bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 outline-none" aria-label="Dónde se muestra">
             {CHANNELS.map(c => <option key={c.v} value={c.v}>{c.label}</option>)}
           </select>
