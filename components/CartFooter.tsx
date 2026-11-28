@@ -757,17 +757,20 @@ const handleCallWaiter = async () => {
                         )}
 
                         {/* HERO IMAGE según método */}
-                        <img
-                          src={metodoEnvio === 'delivery' ? '/delivery-hero.png' : metodoEnvio === 'retiro' ? '/retiro-hero.png' : '/mesa-hero.png'}
-                          alt=""
-                          className={`mb-2 ${
-                            metodoEnvio === 'retiro'
-                              ? 'w-[calc(100%+3rem)] -mx-6 h-[34vh] min-h-[190px] max-h-[330px] object-contain object-bottom'
-                              : metodoEnvio === 'delivery'
-                              ? 'w-[82%] mx-auto h-[34vh] min-h-[200px] max-h-[340px] object-cover object-top'
-                              : 'w-[calc(100%+3rem)] -mx-6 h-[36vh] min-h-[210px] max-h-[380px] object-cover object-top'
-                          }`}
-                        />
+                        {/* El contenedor ocupa todo el ancho del modal (compensa el padding) y centra la ilustración */}
+                        <div className="-mx-6 mb-2 flex justify-center">
+                            <img
+                              src={metodoEnvio === 'delivery' ? '/delivery-hero.png' : metodoEnvio === 'retiro' ? '/retiro-hero.png' : '/mesa-hero.png'}
+                              alt=""
+                              className={
+                                metodoEnvio === 'retiro'
+                                  ? 'w-full h-[34vh] min-h-[190px] max-h-[330px] object-contain object-bottom'
+                                  : metodoEnvio === 'delivery'
+                                  ? 'w-[82%] h-[34vh] min-h-[200px] max-h-[340px] object-cover object-top'
+                                  : 'w-full h-[36vh] min-h-[210px] max-h-[380px] object-cover object-top'
+                              }
+                            />
+                        </div>
 
                         {/* OrderTracker oculto — mantiene canal Supabase Realtime activo */}
                         <div className="hidden">
@@ -783,7 +786,7 @@ const handleCallWaiter = async () => {
 
                         {/* TRACKER VISUAL + RESUMEN (solo delivery/retiro) */}
                         {!isMesa && (
-                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: metodoEnvio === 'delivery' ? '0.25rem' : '-1rem', position: 'relative', zIndex: 10 }}>
+                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: metodoEnvio === 'delivery' ? '0.25rem' : '-2.25rem', position: 'relative', zIndex: 10 }}>
                                 {/* Badge de estado */}
                                 <div className="flex justify-center mb-3">
                                     <span className={`px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wide ${trackingBadge.cls}`}>
