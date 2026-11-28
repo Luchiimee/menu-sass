@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useCart } from '@/context/CartContext';
 import { createBrowserClient } from '@supabase/ssr';
 import { Send, ShoppingBag, X, ChevronDown, Plus, Minus, Copy, Check, Wallet, Landmark, MessageSquare, Loader2, HelpCircle, CheckCircle2, Zap, User, CreditCard, Clock, MapPin, XCircle, Bell, ChefHat, Bike, Footprints, Calculator } from 'lucide-react';
@@ -118,6 +119,16 @@ export default function CartFooter({
     }, [orderStatus]);
     const trackRef = useRef<HTMLDivElement | null>(null);
     const [moreBelow, setMoreBelow] = useState(false);
+    const hintedRef = useRef(false);
+    // Celulares chicos: al abrir el seguimiento, la pantalla baja sola un poco y vuelve (efecto resorte) para mostrar que hay más abajo.
+    useEffect(() => {
+        const el = trackRef.current;
+        if (!el || !moreBelow || hintedRef.current || el.scrollTop > 10) return;
+        hintedRef.current = true;
+        const dist = Math.min(90, el.scrollHeight - el.clientHeight);
+        setTimeout(() => el.scrollTo({ top: dist, behavior: 'smooth' }), 900);
+        setTimeout(() => el.scrollTo({ top: 0, behavior: 'smooth' }), 1700);
+    }, [moreBelow]);
     const [initializing, setInitializing] = useState(true);
     const [showExitConfirm, setShowExitConfirm] = useState(false);
     // Reemplazá el estado de entregaTipo por este:
@@ -216,7 +227,7 @@ const handleNotificarPagoMesa = async (metodo: string) => {
     const [metodoEnvio, setMetodoEnvio] = useState(tableIdFromQR ? 'mesa' : 'delivery');
     useEffect(() => {
         const el = trackRef.current;
-        if (!el) { setMoreBelow(false); return; }
+        if (!el) { setMoreBelow(false); hintedRef.current = false; return; }
         const check = () => setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 16);
         check();
         el.addEventListener('scroll', check);
@@ -691,7 +702,7 @@ const handleCallWaiter = async () => {
                 </div>
             )}
             <div className="fixed inset-0 z-[120] bg-gray-100/50 backdrop-blur-sm flex items-end md:items-center justify-center sm:p-4 text-center">
-                <div className="w-full h-[90dvh] max-h-[100dvh] md:h-auto md:max-h-[calc(100dvh-2rem)] md:max-w-md min-h-0 bg-slate-100 rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-2xl relative overflow-hidden flex flex-col animate-in slide-in-from-bottom-10">
+                <div className="w-full h-[94dvh] max-h-[100dvh] md:h-auto md:max-h-[calc(100dvh-2rem)] md:max-w-md min-h-0 bg-slate-100 rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-2xl relative overflow-hidden flex flex-col animate-in slide-in-from-bottom-10">
                     <button
                         onClick={() => {
                             if (orderStatus === 'entregado' || orderStatus === 'completado' || orderStatus === 'cancelado') {
@@ -732,27 +743,22 @@ const handleCallWaiter = async () => {
 
                     <div ref={trackRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-6 pt-4">
                         {/* Aviso flotante del estado (mesa) */}
-                        {isMesa && mesaToastOn && (
-                            <div className="fixed top-4 inset-x-0 z-[300] flex justify-center pointer-events-none px-4">
+                        {isMesa && mesaToastOn && typeof document !== 'undefined' && createPortal(
+                            <div className="fixed top-4 inset-x-0 z-[3500] flex justify-center pointer-events-none px-4">
                                 <style>{`@keyframes snappyToast{0%{opacity:0;transform:translateY(-16px)}8%{opacity:1;transform:translateY(0)}88%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-10px)}}`}</style>
                                 <div className="bg-fresco text-white rounded-2xl px-5 py-3 shadow-2xl text-left max-w-sm" style={{ animation: 'snappyToast 4.5s ease forwards' }}>
                                     <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-1 opacity-80">{displayTableLabel(nroMesa)}</p>
                                     <h4 className="text-sm font-black leading-tight">{tableStatusText[orderStatus] || 'Procesando...'}</h4>
                                 </div>
-                            </div>
+                            </div>,
+                            document.body
                         )}
 
                         {/* HERO IMAGE según método */}
                         <img
                           src={metodoEnvio === 'delivery' ? '/delivery-hero.png' : metodoEnvio === 'retiro' ? '/retiro-hero.png' : '/mesa-hero.png'}
                           alt=""
-                          className={`mb-2 w-[calc(100%+3rem)] -mx-6 h-[26vh] min-h-[150px] max-h-[290px] ${
-                            metodoEnvio === 'retiro'
-                              ? 'object-cover object-center'
-                              : metodoEnvio === 'delivery'
-                              ? 'object-contain object-center'
-                              : 'object-contain object-bottom'
-                          }`}
+                          className={`mb-2 w-[calc(100%+3rem)] -mx-6 h-[36vh] min-h-[210px] max-h-[380px] object-cover object-top`}
                         />
 
                         {/* OrderTracker oculto — mantiene canal Supabase Realtime activo */}
@@ -769,7 +775,7 @@ const handleCallWaiter = async () => {
 
                         {/* TRACKER VISUAL + RESUMEN (solo delivery/retiro) */}
                         {!isMesa && (
-                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: '-2rem', position: 'relative', zIndex: 10 }}>
+                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: '-1rem', position: 'relative', zIndex: 10 }}>
                                 {/* Badge de estado */}
                                 <div className="flex justify-center mb-3">
                                     <span className={`px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wide ${trackingBadge.cls}`}>
@@ -887,7 +893,7 @@ const handleCallWaiter = async () => {
 
                         {/* TRACKER VISUAL + RESUMEN (solo mesa) */}
                         {isMesa && (
-                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: '-2rem', position: 'relative', zIndex: 10 }}>
+                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: '-1rem', position: 'relative', zIndex: 10 }}>
                                 {/* Badge de estado */}
                                 <div className="flex justify-center mb-3">
                                     <span className={`px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wide text-center ${mesaBadge.cls}`}>
@@ -951,14 +957,6 @@ const handleCallWaiter = async () => {
                                 </div>
                             </div>
                         )}
-                    {moreBelow && (
-                        <div className="sticky bottom-2 z-20 h-0 flex justify-center pointer-events-none">
-                            <style>{`@keyframes snappyHint{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}`}</style>
-                            <div className="-translate-y-full -mt-1 flex items-center gap-1 bg-gray-900/80 text-white text-[10px] font-black uppercase tracking-widest rounded-full px-3 py-1.5 shadow-lg" style={{ animation: 'snappyHint 1.1s ease-in-out infinite' }}>
-                                <ChevronDown size={14} /> Deslizá
-                            </div>
-                        </div>
-                    )}
                     {/* 🔘 BOTONES DE ACCIÓN: dentro del MISMO área scrolleable (con padding para la zona segura del celular) */}
                     <div className="flex flex-col gap-3 -mx-6 mt-6 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-50">
                           {isMesa ? (
