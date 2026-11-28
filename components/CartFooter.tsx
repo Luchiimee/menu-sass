@@ -758,7 +758,13 @@ const handleCallWaiter = async () => {
                         <img
                           src={metodoEnvio === 'delivery' ? '/delivery-hero.png' : metodoEnvio === 'retiro' ? '/retiro-hero.png' : '/mesa-hero.png'}
                           alt=""
-                          className={`mb-2 w-[calc(100%+3rem)] -mx-6 h-[36vh] min-h-[210px] max-h-[380px] object-cover object-top`}
+                          className={`mb-2 w-[calc(100%+3rem)] -mx-6 ${
+                            metodoEnvio === 'retiro'
+                              ? 'h-[30vh] min-h-[170px] max-h-[300px] object-cover object-bottom'
+                              : metodoEnvio === 'delivery'
+                              ? 'h-[40vh] min-h-[230px] max-h-[400px] object-cover object-top'
+                              : 'h-[36vh] min-h-[210px] max-h-[380px] object-cover object-top'
+                          }`}
                         />
 
                         {/* OrderTracker oculto — mantiene canal Supabase Realtime activo */}
@@ -775,7 +781,7 @@ const handleCallWaiter = async () => {
 
                         {/* TRACKER VISUAL + RESUMEN (solo delivery/retiro) */}
                         {!isMesa && (
-                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: '-1rem', position: 'relative', zIndex: 10 }}>
+                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: metodoEnvio === 'delivery' ? '0.25rem' : '-1rem', position: 'relative', zIndex: 10 }}>
                                 {/* Badge de estado */}
                                 <div className="flex justify-center mb-3">
                                     <span className={`px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wide ${trackingBadge.cls}`}>
