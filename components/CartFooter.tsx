@@ -112,11 +112,12 @@ export default function CartFooter({
     // Seguimiento: aviso flotante del estado (mesa) y pista de "hay más abajo" para celulares chicos.
     const [mesaToastOn, setMesaToastOn] = useState(false);
     useEffect(() => {
-        if (!orderStatus) return;
+        // Se muestra al abrirse el seguimiento (pedido recién enviado) y cada vez que cambia el estado.
+        if (!orderStatus || !activeOrderId) return;
         setMesaToastOn(true);
         const t = setTimeout(() => setMesaToastOn(false), 4500);
         return () => clearTimeout(t);
-    }, [orderStatus]);
+    }, [orderStatus, activeOrderId]);
     const trackRef = useRef<HTMLDivElement | null>(null);
     const [moreBelow, setMoreBelow] = useState(false);
     const hintedRef = useRef(false);
