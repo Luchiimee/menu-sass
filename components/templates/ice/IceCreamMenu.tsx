@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Minus, Plus, Search, Store, AlertCircle, ChevronDown } from 'lucide-react';
-import CartFooter from '../../CartFooter';
 import { useCart } from '@/context/CartContext';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
 import { getProductDisplayPrice } from '@/lib/productPricing';
@@ -451,7 +450,6 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
         )}
       </main>
 
-      {!isMockup && <CartFooter restaurant={restaurant} />}
 
       {closed && (
         <div className="fixed inset-0 z-[400] flex items-center justify-center p-6">
