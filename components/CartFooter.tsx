@@ -107,6 +107,17 @@ export default function CartFooter({
     const orderStatusRef = useRef(orderStatus);
     useEffect(() => { orderStatusRef.current = orderStatus; }, [orderStatus]);
     const [showSuccessScreen, setShowSuccessScreen] = useState(false);
+
+    // Seguimiento: aviso flotante del estado (mesa) y pista de "hay más abajo" para celulares chicos.
+    const [mesaToastOn, setMesaToastOn] = useState(false);
+    useEffect(() => {
+        if (!orderStatus) return;
+        setMesaToastOn(true);
+        const t = setTimeout(() => setMesaToastOn(false), 4500);
+        return () => clearTimeout(t);
+    }, [orderStatus]);
+    const trackRef = useRef<HTMLDivElement | null>(null);
+    const [moreBelow, setMoreBelow] = useState(false);
     const [initializing, setInitializing] = useState(true);
     const [showExitConfirm, setShowExitConfirm] = useState(false);
     // Reemplazá el estado de entregaTipo por este:
@@ -203,6 +214,18 @@ const handleNotificarPagoMesa = async (metodo: string) => {
 
     // --- 4. MÉTODO DE ENVÍO Y MESA (CON MEMORIA PARA EL REFRESCO) ---
     const [metodoEnvio, setMetodoEnvio] = useState(tableIdFromQR ? 'mesa' : 'delivery');
+    useEffect(() => {
+        const el = trackRef.current;
+        if (!el) { setMoreBelow(false); return; }
+        const check = () => setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 16);
+        check();
+        el.addEventListener('scroll', check);
+        const ro = new ResizeObserver(check);
+        ro.observe(el);
+        Array.from(el.children).forEach((c) => ro.observe(c));
+        const t = setTimeout(check, 700);
+        return () => { el.removeEventListener('scroll', check); ro.disconnect(); clearTimeout(t); };
+    }, [showSuccessScreen, orderStatus, metodoEnvio]);
     const [nroMesa, setNroMesa] = useState(mesaLabel || '')
     const [availableTables, setAvailableTables] = useState<Table[]>([]);
 
@@ -707,12 +730,15 @@ const handleCallWaiter = async () => {
                         </div>
                     )}
 
-                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-6 pt-10">
-                        {/* 🟦 HEADER AZUL: Solo si es mesa */}
-                        {isMesa && (
-                            <div className="bg-fresco text-white rounded-3xl p-5 m6 text-left shadow-lg animate-in zoom-in">
-                                <p className="text-[10px] font-black text-surface uppercase tracking-widest leading-none mb-1">{displayTableLabel(nroMesa)}</p>
-                                <h4 className="text-base font-black leading-tight">{tableStatusText[orderStatus] || 'Procesando...'}</h4>
+                    <div ref={trackRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-6 pt-4">
+                        {/* Aviso flotante del estado (mesa) */}
+                        {isMesa && mesaToastOn && (
+                            <div className="fixed top-4 inset-x-0 z-[300] flex justify-center pointer-events-none px-4">
+                                <style>{`@keyframes snappyToast{0%{opacity:0;transform:translateY(-16px)}8%{opacity:1;transform:translateY(0)}88%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-10px)}}`}</style>
+                                <div className="bg-fresco text-white rounded-2xl px-5 py-3 shadow-2xl text-left max-w-sm" style={{ animation: 'snappyToast 4.5s ease forwards' }}>
+                                    <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-1 opacity-80">{displayTableLabel(nroMesa)}</p>
+                                    <h4 className="text-sm font-black leading-tight">{tableStatusText[orderStatus] || 'Procesando...'}</h4>
+                                </div>
                             </div>
                         )}
 
@@ -720,12 +746,12 @@ const handleCallWaiter = async () => {
                         <img
                           src={metodoEnvio === 'delivery' ? '/delivery-hero.png' : metodoEnvio === 'retiro' ? '/retiro-hero.png' : '/mesa-hero.png'}
                           alt=""
-                          className={`-mt-30 mb-8 w-[calc(100%+3rem)] ${
+                          className={`mb-2 w-[calc(100%+3rem)] -mx-6 h-[26vh] min-h-[150px] max-h-[290px] ${
                             metodoEnvio === 'retiro'
-                              ? 'h-[310px] object-cover object-center'
+                              ? 'object-cover object-center'
                               : metodoEnvio === 'delivery'
-                              ? 'h-[320px] object-contain object-center'
-                              : 'h-[320px] object-contain object-bottom'
+                              ? 'object-contain object-center'
+                              : 'object-contain object-bottom'
                           }`}
                         />
 
@@ -743,7 +769,7 @@ const handleCallWaiter = async () => {
 
                         {/* TRACKER VISUAL + RESUMEN (solo delivery/retiro) */}
                         {!isMesa && (
-                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: '-5rem', position: 'relative', zIndex: 10 }}>
+                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: '-2rem', position: 'relative', zIndex: 10 }}>
                                 {/* Badge de estado */}
                                 <div className="flex justify-center mb-3">
                                     <span className={`px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wide ${trackingBadge.cls}`}>
@@ -861,7 +887,7 @@ const handleCallWaiter = async () => {
 
                         {/* TRACKER VISUAL + RESUMEN (solo mesa) */}
                         {isMesa && (
-                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: '-5rem', position: 'relative', zIndex: 10 }}>
+                            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4" style={{ marginTop: '-2rem', position: 'relative', zIndex: 10 }}>
                                 {/* Badge de estado */}
                                 <div className="flex justify-center mb-3">
                                     <span className={`px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wide text-center ${mesaBadge.cls}`}>
@@ -925,6 +951,14 @@ const handleCallWaiter = async () => {
                                 </div>
                             </div>
                         )}
+                    {moreBelow && (
+                        <div className="sticky bottom-2 z-20 h-0 flex justify-center pointer-events-none">
+                            <style>{`@keyframes snappyHint{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}`}</style>
+                            <div className="-translate-y-full -mt-1 flex items-center gap-1 bg-gray-900/80 text-white text-[10px] font-black uppercase tracking-widest rounded-full px-3 py-1.5 shadow-lg" style={{ animation: 'snappyHint 1.1s ease-in-out infinite' }}>
+                                <ChevronDown size={14} /> Deslizá
+                            </div>
+                        </div>
+                    )}
                     {/* 🔘 BOTONES DE ACCIÓN: dentro del MISMO área scrolleable (con padding para la zona segura del celular) */}
                     <div className="flex flex-col gap-3 -mx-6 mt-6 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-50">
                           {isMesa ? (
@@ -1709,7 +1743,8 @@ return (
                             ))}
                             {(() => {
                                 const options = extrasForLine(item);
-                                if (options.length === 0) return null;
+                                // Un helado con sabores ya viene armado: no se le suman adicionales sueltos.
+                                if (options.length === 0 || (item.extrasList || []).some((ex: any) => ex.flavor)) return null;
                                 const isOpen = extrasOpenFor === item.uniqueId;
                                 return (
                                     <div className="pl-3 mt-1.5 pt-1.5 border-t border-dashed border-slate-100">
