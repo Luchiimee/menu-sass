@@ -107,7 +107,8 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
       return { id, name: f?.name || '', price: 0, quantity: c[id], flavor: true };
     });
     onAddToCart({ ...product, id: `${product.id}-${size}`, name: `${product.name} (${v.label})`, price: Number(v.price) }, 1, extras);
-    setCounts({}); setConfirmOne(false); setSearch('');
+    // Cada helado empieza de cero: sin tamaño ni sabores elegidos.
+    setCounts({}); setConfirmOne(false); setSearch(''); setSize(isMockup ? 0 : null);
   };
   // Al completar los sabores del tamaño el pedido sube solo al carrito (igual que un producto normal).
   const go = (c: Record<string, number> = counts) => {
@@ -254,8 +255,8 @@ function Builder({ product, T, flavors, isOpen, isMockup, onAddToCart, onClosed 
 
 
       {total > 0 && !confirmOne && (
-        <div className="fixed bottom-5 z-40 flex items-center gap-3 pl-4 pr-1.5 h-14 rounded-2xl shadow-2xl border"
-          style={{ left: 'max(1.25rem, calc(50% - 215px + 1.25rem))', background: T.card, borderColor: T.cardBorder, color: T.name }}>
+        <div className="fixed top-4 z-[60] flex items-center gap-3 pl-4 pr-1.5 h-14 rounded-2xl shadow-2xl border"
+          style={{ left: 0, right: 0, margin: '0 auto', width: 'fit-content', background: T.card, borderColor: T.cardBorder, color: T.name }}>
           <span className="font-black text-sm whitespace-nowrap">{total} de {max}</span>
           {ok && total < max
             ? <button onClick={() => go()} className="h-11 px-4 rounded-xl font-black text-sm active:scale-95 transition-all whitespace-nowrap" style={{ background: T.btnBg, color: T.btnText }}>Agregar · {money(Number(v.price))}</button>
