@@ -22,6 +22,8 @@ import Argentina from '@/components/templates/Argentina';
 import Portada from '@/components/templates/Portada';
 
 // --- 1. AGREGAMOS ESTO: COLORES POR DEFECTO PARA EL RESET ---
+const ICE_TEMPLATE_IDS = ['icecream-v1', 'icecream-grid'];
+
 const TEMPLATE_DEFAULTS: any = {
 classic: { 
     theme: '#d32f2f', 
@@ -426,7 +428,7 @@ const TEMPLATES = [
   { id: 'classic',     name: 'Classic Delivery', type: 'classic',     category: 'basicas',   sale_type: 'unidad',           hasPhotos: false, businessCategory: 'delivery',     idealFor: 'Ideal para pizzería y delivery' },
   { id: 'urban',       name: 'Urbano Dark',       type: 'urban',       category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  businessCategory: 'delivery',     idealFor: 'Ideal para hamburguesería y street food' },
   { id: 'minimal',     name: 'Minimalista',       type: 'minimal',     category: 'basicas',   sale_type: 'unidad',           hasPhotos: false, businessCategory: 'elegante',     idealFor: 'Ideal para cafetería y panadería' },
-  { id: 'visualgrid',  name: 'Visual Grid',       type: 'visualgrid',  category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'heladeria',    idealFor: 'Ideal para heladería y negocios visuales' },
+  { id: 'visualgrid',  name: 'Visual Grid',       type: 'visualgrid',  category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'heladeria',    idealFor: 'Ideal para negocios visuales con muchas fotos' },
   { id: 'spotlight',   name: 'Spotlight Hero',    type: 'spotlight',   category: 'basicas',   sale_type: 'unidad',           hasPhotos: true,  premium: true, businessCategory: 'restaurante',  idealFor: 'Ideal para restaurante con menú destacado' },
   { id: 'icecream-grid', name: 'Gelato',           type: 'icecream',    category: 'basicas',   sale_type: 'peso',             hasPhotos: true,  premium: true, businessCategory: 'heladeria',    idealFor: 'Heladería: armá tu helado por kilo, con fotos de sabores' },
   { id: 'icecream-v1', name: 'Soft Premium',      type: 'icecream',    category: 'basicas',   sale_type: 'peso',             hasPhotos: false, premium: true, businessCategory: 'heladeria',    idealFor: 'Heladería: armá tu helado por kilo, elegí sabores' },
@@ -438,7 +440,10 @@ const TEMPLATES = [
 ];
 
 function GalleryContent() {
-  const [businessFilter, setBusinessFilter] = useState<'todas' | 'restaurante' | 'delivery' | 'kiosco' | 'heladeria' | 'elegante'>('todas');
+  // Solo 2 grupos: las de heladería cambian cómo se carga y se pide el producto (helado por kilo + sabores);
+  // todas las demás sirven para restaurantes, comida rápida, kioscos y dietéticas (por unidad o por peso).
+  const [businessFilter, setBusinessFilter] = useState<'comercios' | 'heladeria'>('comercios');
+  const [confirmPick, setConfirmPick] = useState<any>(null);
   const [isOpen, setIsOpen] = useState(true);
   const searchParams = useSearchParams();
   const isNewlyActivated = searchParams.get('activated')
@@ -464,6 +469,7 @@ useEffect(() => {
 
             if(restaurantData) {
                 setCurrentTemplate(restaurantData.template_id || 'classic');
+                if (ICE_TEMPLATE_IDS.includes(restaurantData.template_id)) setBusinessFilter('heladeria');
                 setUserPlan(restaurantData.subscription_plan ? 'paid' : 'free');
                 setIsOpen(restaurantData.is_open ?? true);
             }
@@ -520,7 +526,7 @@ useEffect(() => {
 // --- L�"GICA DE RENDERIZADO ---
 
 const finalTemplates = TEMPLATES.filter(t =>
-    businessFilter === 'todas' || t.businessCategory === businessFilter
+    businessFilter === 'heladeria' ? ICE_TEMPLATE_IDS.includes(t.id) : !ICE_TEMPLATE_IDS.includes(t.id)
   );
  return (
     <div className="templates-page-wrap relative px-4 pt-0 lg:px-8 min-h-[85vh] bg-gray-50/50 pb-20 overflow-x-hidden">
@@ -539,14 +545,10 @@ const finalTemplates = TEMPLATES.filter(t =>
       </header>
 
       {/* FILTRO POR TIPO DE NEGOCIO */}
-      <div className="flex flex-wrap items-center justify-center gap-2 mb-10">
+      <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
         {([
-          { key: 'todas',       label: 'Todas' },
-          { key: 'restaurante', label: 'Restaurante con menu destacado' },
-          { key: 'delivery',    label: 'Delivery y comida rapida' },
-          { key: 'kiosco',      label: 'Kiosco y despensa' },
-          { key: 'heladeria',   label: 'Heladeria y dietetica' },
-          { key: 'elegante',    label: 'Elegante y minimalista' },
+          { key: 'comercios', label: 'Restaurantes y comercios' },
+          { key: 'heladeria', label: 'Heladerías' },
         ] as const).map(({ key, label }) => (
           <button
             key={key}
@@ -557,6 +559,11 @@ const finalTemplates = TEMPLATES.filter(t =>
           </button>
         ))}
       </div>
+      <p className="text-center text-[11px] text-slate-400 mb-10 px-4">
+        {businessFilter === 'heladeria'
+          ? 'Para heladerías: el cliente elige el tamaño (¼, ½, 1 kg) y los sabores.'
+          : 'Para restaurantes, comida rápida, kioscos y dietéticas: productos por unidad o por peso.'}
+      </p>
     
   
 {/* GRILLA DE MOCKUPS �?" CartProvider necesario para los 5 templates que usan useCart() */}
@@ -626,7 +633,7 @@ const finalTemplates = TEMPLATES.filter(t =>
                     </Link>
                   ) : (
                     <button
-                      onClick={(e) => { e.stopPropagation(); handleSelect(t.id, t.premium ?? false, (t as any).upcoming ?? false); }}
+                      onClick={(e) => { e.stopPropagation(); if ((t as any).upcoming) return handleSelect(t.id, t.premium ?? false, true); setConfirmPick(t); }}
                       disabled={savingId === t.id}
                       className={`sel-btn ${isFeatured ? 'sel-btn--featured' : 'sel-btn--default'}`}
                     >
@@ -643,6 +650,33 @@ const finalTemplates = TEMPLATES.filter(t =>
         })}
       </div>
       </CartProvider>
+
+      {/* Confirmación: explica para qué tipo de negocio es la plantilla antes de cambiarla */}
+      {confirmPick && (() => {
+        const ice = ICE_TEMPLATE_IDS.includes(confirmPick.id);
+        return (
+          <div className="fixed inset-0 z-[300] bg-black/50 flex items-center justify-center p-4" onClick={() => setConfirmPick(null)}>
+            <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <h3 className="font-black text-lg text-gray-900 mb-2">¿Usar {confirmPick.name}?</h3>
+              <p className="text-sm text-gray-600 mb-2">
+                {ice
+                  ? 'Es una plantilla para heladerías: el cliente elige el tamaño (¼, ½, 1 kg) y los sabores. Necesitás cargar el helado como producto por peso con sus sabores.'
+                  : 'Es una plantilla para restaurantes, comida rápida, kioscos y dietéticas: productos por unidad o por peso.'}
+              </p>
+              <p className="text-xs text-gray-400 mb-5">
+                {ice
+                  ? 'Si no vendés helado por kilo, te conviene una de "Restaurantes y comercios".'
+                  : 'Si tenés una heladería con helado por kilo y sabores, te conviene una de "Heladerías".'}
+              </p>
+              <div className="flex gap-2">
+                <button onClick={() => setConfirmPick(null)} className="flex-1 py-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-600">Cancelar</button>
+                <button onClick={() => { const t = confirmPick; setConfirmPick(null); handleSelect(t.id, t.premium ?? false, false); }}
+                  className="flex-1 py-3 rounded-xl bg-fresco text-white text-sm font-bold">Sí, usar esta</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
 </div>
   );
