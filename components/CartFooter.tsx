@@ -758,7 +758,7 @@ const handleCallWaiter = async () => {
 
                         {/* HERO IMAGE según método */}
                         {/* El contenedor ocupa todo el ancho del modal (compensa el padding) y centra la ilustración */}
-                        <div className="-mx-6 mb-2 flex justify-center">
+                        <div className={`-mx-6 mb-2 flex justify-center ${metodoEnvio === 'delivery' ? '-mt-2' : ''}`}>
                             <img
                               src={metodoEnvio === 'delivery' ? '/delivery-hero.png' : metodoEnvio === 'retiro' ? '/retiro-hero.png' : '/mesa-hero.png'}
                               alt=""
@@ -766,7 +766,7 @@ const handleCallWaiter = async () => {
                                 metodoEnvio === 'retiro'
                                   ? 'w-full h-[34vh] min-h-[190px] max-h-[330px] object-contain object-bottom'
                                   : metodoEnvio === 'delivery'
-                                  ? 'w-[82%] h-[34vh] min-h-[200px] max-h-[340px] object-cover object-top'
+                                  ? 'w-[75%] h-[31vh] min-h-[185px] max-h-[310px] object-cover object-top'
                                   : 'w-full h-[36vh] min-h-[210px] max-h-[380px] object-cover object-top'
                               }
                             />
