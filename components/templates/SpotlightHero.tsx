@@ -81,7 +81,7 @@ export default function SpotlightHero({ restaurant, products, categories, fetche
     .spot-logo { width: ${isMockup ? '42px' : '58px'}; height: ${isMockup ? '42px' : '58px'}; border-radius: ${isMockup ? '12px' : '16px'}; border: 1px solid rgba(0,0,0,0.08); flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.08); background-color: #f3f4f6; overflow: hidden; display: flex; align-items: center; justify-content: center; }
     .spot-brand { font-size: ${isMockup ? '15px' : '20px'}; font-weight: 900; color: ${text}; line-height: 1.1; text-transform: uppercase; letter-spacing: -0.02em; }
     .spot-desc-local { font-size: ${isMockup ? '10px' : '13px'}; color: ${localDescColor}; font-weight: 600; margin-top: 2px; line-height: 1.2; }
-    .spot-info-btn { color: ${text}; background: #f3f4f6; border-radius: ${isMockup ? '8px' : '10px'}; padding: ${isMockup ? '4px' : '6px'}; border: none; }
+    .spot-info-btn { color: ${text}; background: ${searchBg}; border-radius: ${isMockup ? '8px' : '10px'}; padding: ${isMockup ? '4px' : '6px'}; border: none; }
     .spot-header-right { display: flex; flex-direction: column; align-items: flex-end; gap: ${isMockup ? '6px' : '10px'}; flex-shrink: 0; }
     .spot-status { color: white; font-size: ${isMockup ? '7px' : '9px'}; font-weight: 900; padding: ${isMockup ? '3px 8px' : '5px 12px'}; border-radius: 8px; text-transform: uppercase; }
     .spot-banner { height: 180px; background-size: cover; background-position: center; position: relative; display: flex; flex-direction: column; justify-content: flex-end; padding: 15px; overflow: hidden; background-color: #333; }
