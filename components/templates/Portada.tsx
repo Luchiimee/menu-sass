@@ -45,6 +45,9 @@ export default function Portada({ restaurant, products, categories, fetchedExtra
   const priceColor = restaurant.card_price_color || text;
   const btnBg = restaurant.card_btn_bg || accent;
   const btnText = restaurant.card_btn_text || '#FFFFFF';
+  // Insignia DESTACADO: con paleta de marca usa el color de acento (hero_badge_*), si no el acento de siempre
+  const badgeBg = restaurant.brand_accent && restaurant.hero_badge_bg ? restaurant.hero_badge_bg : accent;
+  const badgeText = restaurant.brand_accent && restaurant.hero_badge_color ? restaurant.hero_badge_color : btnText;
   const catBg = restaurant.cat_bg_color || '#ECEBE3';
   const catText = restaurant.cat_text_color || text;
   const catActiveBg = restaurant.cat_active_bg_color || accent;
@@ -92,7 +95,7 @@ export default function Portada({ restaurant, products, categories, fetchedExtra
     .pt-card { background: ${cardBg}; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
     .pt-photo { position: relative; aspect-ratio: 4 / 3; background: ${catBg}; display: flex; align-items: center; justify-content: center; overflow: hidden; color: ${descColor}; }
     .pt-photo img, .pt-photo video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .pt-badge { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: ${accent}; color: ${btnText}; font-size: 9px; font-weight: 900; letter-spacing: .06em; }
+    .pt-badge { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: ${badgeBg}; color: ${badgeText}; font-size: 9px; font-weight: 900; letter-spacing: .06em; }
     .pt-qty { position: absolute; top: 8px; right: 8px; z-index: 2; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #FF4D3D; color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid ${cardBg}; }
     .pt-body { padding: 12px; display: flex; flex-direction: column; flex: 1; }
     .pt-name { font-size: 14px; font-weight: 800; color: ${nameColor}; line-height: 1.2; }

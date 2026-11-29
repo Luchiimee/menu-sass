@@ -18,6 +18,7 @@ export const PUBLIC_RESTAURANT_COLUMNS = [
   'always_open',
   'banner_url',
   'bg_color',
+  'brand_accent',
   'business_hours',
   'business_type',
   'card_btn_bg',

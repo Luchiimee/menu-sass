@@ -482,8 +482,8 @@ useEffect(() => {
     if (user) {
       const defaults = TEMPLATE_DEFAULTS[id] || TEMPLATE_DEFAULTS['classic'];
       // Si el local tiene paleta de marca, la plantilla nueva toma sus colores en vez de los originales
-      const { data: brand } = await supabase.from('restaurants').select('brand_primary, brand_secondary, brand_mode').eq('user_id', user.id).maybeSingle();
-      const brandCols = brand?.brand_primary ? brandColumns(id, brand.brand_primary, brand.brand_secondary, (brand.brand_mode as any) || 'light') : {};
+      const { data: brand } = await supabase.from('restaurants').select('brand_primary, brand_secondary, brand_accent, brand_mode').eq('user_id', user.id).maybeSingle();
+      const brandCols = brand?.brand_primary ? brandColumns(id, brand.brand_primary, brand.brand_secondary, brand.brand_accent, (brand.brand_mode as any) || 'light') : {};
 
       // HARD RESET: Mandamos todos los colores por defecto de la galería a la DB
     // HARD RESET: Mandamos todos los colores por defecto de la galería a la DB

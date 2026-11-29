@@ -31,7 +31,7 @@ console.log('PUBLIC_RESTAURANT_COLUMNS: lista cerrada');
   check('ordenada alfabéticamente', PUBLIC_RESTAURANT_COLUMNS.every((c, i, a) => i === 0 || a[i - 1] < c));
   check('subscription_plan sí entra (planType)', PUBLIC_RESTAURANT_COLUMNS.includes('subscription_plan'));
   check('id y name entran', PUBLIC_RESTAURANT_COLUMNS.includes('id') && PUBLIC_RESTAURANT_COLUMNS.includes('name'));
-  check('83 columnas', PUBLIC_RESTAURANT_COLUMNS.length === 83);
+  check('84 columnas', PUBLIC_RESTAURANT_COLUMNS.length === 84);
   check('hero_video_url fuera de la lista (no existe en la base)', !PUBLIC_RESTAURANT_COLUMNS.includes('hero_video_url') && !SUSPENSION_COLUMNS.includes('hero_video_url'));
   check('ninguna columna de suspensión está en la lista pública', SUSPENSION_COLUMNS.every((c) => !PUBLIC_RESTAURANT_COLUMNS.includes(c)));
   check('columnas de snappylinks sin duplicados', new Set(PUBLIC_SNAPPYLINK_COLUMNS).size === PUBLIC_SNAPPYLINK_COLUMNS.length);

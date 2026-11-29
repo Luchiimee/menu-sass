@@ -673,7 +673,7 @@ const getTemplateConfig = () => {
     search_bg_color: defaults.search_bg_color,
       search_icon_color: defaults.search_icon_color,
       // Si el local tiene paleta de marca, la nueva plantilla toma esos colores en vez de los originales
-      ...(data.brand_primary ? brandColumns(templateId, data.brand_primary, data.brand_secondary, data.brand_mode || 'light') : {}),
+      ...(data.brand_primary ? brandColumns(templateId, data.brand_primary, data.brand_secondary, data.brand_accent, data.brand_mode || 'light') : {}),
     }); 
 
     setUnsavedChanges(true); 
@@ -709,6 +709,7 @@ const confirmReset = () => {
       // Volver al original también olvida la paleta de marca
       brand_primary: null,
       brand_secondary: null,
+      brand_accent: null,
       brand_mode: null,
     }));
     setUnsavedChanges(true);
