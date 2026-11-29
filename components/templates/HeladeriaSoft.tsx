@@ -78,7 +78,7 @@ function HeladeriaSoftLegacy({
     });
 
   return (
-    <div className="flex flex-col h-full font-sans relative min-h-screen" style={{ backgroundColor: BG }}>
+    <div className={`flex flex-col font-sans relative ${isMockup ? 'min-h-full' : 'h-full min-h-screen'}`} style={{ backgroundColor: BG }}>
       {/* HEADER */}
       <header className="px-5 pt-10 pb-5 bg-white border-b flex flex-col sticky top-0 z-30 shadow-md">
         <div className="flex items-center justify-between mb-4">

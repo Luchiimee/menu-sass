@@ -341,7 +341,7 @@ export default function IceCreamMenu({ variant, restaurant, products, categories
   })();
 
   return (
-    <div className="flex flex-col min-h-screen font-sans relative" style={{ background: T.bg, color: T.text }}>
+    <div className={`flex flex-col font-sans relative ${isMockup ? 'min-h-full' : 'min-h-screen'}`} style={{ background: T.bg, color: T.text }}>
       <header ref={headerRef} className="px-5 pt-10 pb-5 sticky top-0 z-30 border-b" style={{ background: T.head, borderColor: T.line }}>
         <div className="flex items-center justify-between mb-4">
           <div className="px-4 py-1.5 rounded-full font-black uppercase italic tracking-widest text-[9px] flex items-center gap-1.5 text-white"

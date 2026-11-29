@@ -19,7 +19,7 @@ export type BrandMode = 'light' | 'dark';
 export const DARK_ONLY_TEMPLATES = ['urban', 'visualgrid', 'icecream-grid', 'bistro'];
 // Plantillas cuya identidad es clara (encabezado blanco fijo): solo se ofrecen con fondo claro.
 export const LIGHT_ONLY_TEMPLATES = ['icecream-v1'];
-// Plantillas donde el nombre y la descripción del local van sobre la foto de portada (no se tocan).
+// Plantillas donde el nombre y la descripción del local van sobre el encabezado de color principal (o la portada).
 const HEADER_ON_IMAGE = ['classic'];
 
 export const BRAND_PALETTES: { name: string; primary: string; secondary: string; accent: string; mode: BrandMode }[] = [
@@ -144,7 +144,12 @@ export function brandColumns(templateId: string, primaryIn: string, secondaryIn:
   };
   // Alterna Pro pinta el precio como pastilla con texto blanco fijo
   if (templateId === 'alterna-pro') out.card_price_color = readableOn(P, WHITE, 3);
-  if (!HEADER_ON_IMAGE.includes(templateId)) {
+  if (HEADER_ON_IMAGE.includes(templateId)) {
+    // Classic: el nombre va sobre el encabezado pintado con el principal (o sobre la portada)
+    const head = onColor(P);
+    out.text_color = head;
+    out.description_color = readableOn(mix(head, P, 0.3), P, 3);
+  } else {
     out.text_color = readableOn(ink, bg, 7);
     out.description_color = readableOn(muted, bg, 4.5);
   }

@@ -33,6 +33,7 @@ import Portada from '../../../components/templates/Portada';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
 import BrandColorsPanel from '@/components/dashboard/BrandColorsPanel';
 import { brandColumns } from '@/lib/brandColors';
+import { getContrastColor } from '@/lib/colorUtils';
 
 const ColorBubble = ({ label, value, onChange }: { label: string, value: string, onChange: (v: string) => void }) => (
   <div className="flex flex-col items-center gap-2">
@@ -173,7 +174,7 @@ const CUSTOM_STYLES = `
 `;
 
 // ── PhoneMockup: acepta activeTab para mostrar vista SnappyLinks ──────────────
-const PhoneMockup = ({ data, products, categories, previewTemplateId, activeTab, isMockup = true }: any) => {
+const PhoneMockup = ({ data, products, categories, extras = [], previewTemplateId, activeTab, isMockup = true }: any) => {
   const [showInfoMock, setShowInfoMock] = useState(false);
   const activeId = previewTemplateId || data?.template_id || 'classic';
   const defaults = TEMPLATE_DEFAULTS[activeId] || TEMPLATE_DEFAULTS['classic'];
@@ -294,7 +295,8 @@ isMockup: isMockup,
   return (
     <CartProvider> {/* 🚀 ENVOLVEMOS TODO AQUÍ */}
       <div className="relative w-full h-full bg-white flex flex-col">
-        <div className="status-bar-fixed" style={{ color: 'black' }}><span>9:41</span><span>📶</span></div>
+        {/* Barra de estado opaca: el contenido que scrollea pasa por debajo, como en un celular */}
+        <div className="status-bar-fixed" style={{ backgroundColor: finalRenderData.bg_color || '#ffffff', color: getContrastColor(finalRenderData.bg_color || '#ffffff', '#111111', '#ffffff') }}><span>9:41</span><span>📶</span></div>
         <div className="preview-scroll" style={{ backgroundColor: finalRenderData.bg_color }}>
           {(() => {
             switch (activeId) {
@@ -320,8 +322,9 @@ isMockup: isMockup,
       setShowInfo={setShowInfoMock} // 🚀 ESTO ARREGLA EL ERROR EN EL EDITOR
     />
   );
-              case 'icecream-v1': return <HeladeriaSoft restaurant={finalRenderData} products={displayProds} onAddToCart={() => {}} isMockup={true} />;
-              case 'icecream-grid': return <HeladeriaGrid restaurant={finalRenderData} products={displayProds} onAddToCart={() => {}} isMockup={true} />;
+              // Heladería: todos los productos (el armador de helado no tiene categoría), categorías y sabores, como en el menú real
+              case 'icecream-v1': return <HeladeriaSoft restaurant={finalRenderData} products={products?.length ? products : displayProds} categories={categories} fetchedExtras={extras} onAddToCart={() => {}} isMockup={true} />;
+              case 'icecream-grid': return <HeladeriaGrid restaurant={finalRenderData} products={products?.length ? products : displayProds} categories={categories} fetchedExtras={extras} onAddToCart={() => {}} isMockup={true} />;
               case 'carta': return <Carta {...props} />;
               case 'argentina': return <Argentina {...props} />;
               case 'portada': return <Portada {...props} />;
@@ -421,6 +424,7 @@ export default function EditorPage() {
   const [copied, setCopied] = useState(false);
   const [showBioContent, setShowBioContent] = useState(true);
   const [categories, setCategories] = useState<any[]>([]);
+  const [mockExtras, setMockExtras] = useState<any[]>([]); // sabores/extras con su vínculo, para el mockup de heladería
   const templatesSinFoto = ['minimal', 'classic', 'elegant', 'pop', 'bistro', 'icecream'];
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [currentPlan, setCurrentPlan] = useState<string | null>(null);
@@ -612,6 +616,8 @@ hero_drink_size: rest.hero_drink_size || '500cc',
       if (prods && mounted) setProducts(prods);
       const { data: cats } = await supabase.from('categories').select('*').eq('restaurant_id', rest.id).order('sort_order', { ascending: true });
       if (cats && mounted) setCategories(cats);
+      const { data: ex } = await supabase.from('extras').select('*, product_extras (product_id)').eq('restaurant_id', rest.id);
+      if (ex && mounted) setMockExtras(ex);
     }
   } catch (error) { console.error(error); } finally { if (mounted) setLoading(false); }
 };
@@ -2302,7 +2308,7 @@ const confirmReset = () => {
 
               <div className="w-[300px] h-[600px] bg-white rounded-[40px] border-[8px] border-gray-900 shadow-2xl overflow-hidden relative z-10 flex flex-col transform-gpu">
                 {/* 🚀 ACÁ VA TRUE: para que se vea chiquito en la barra lateral */}
-                <PhoneMockup activeTab={activeTab} data={data} products={products} categories={categories} previewTemplateId={null} isMockup={true} />
+                <PhoneMockup activeTab={activeTab} data={data} products={products} categories={categories} extras={mockExtras} previewTemplateId={null} isMockup={true} />
               </div>
             </div>
 
@@ -2311,7 +2317,7 @@ const confirmReset = () => {
               <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in">
                 <div className="relative w-full max-w-sm h-[80vh] bg-white rounded-3xl overflow-hidden shadow-2xl">
                   <button onClick={() => setPreviewTemplateId(null)} className="absolute top-4 right-4 z-20 bg-black text-white p-2 rounded-full shadow-lg"><X size={20} /></button>
-                  <PhoneMockup activeTab={activeTab} data={data} products={products} categories={categories} previewTemplateId={previewTemplateId} />
+                  <PhoneMockup activeTab={activeTab} data={data} products={products} categories={categories} extras={mockExtras} previewTemplateId={previewTemplateId} />
                   <div className="absolute bottom-4 left-4 right-4 z-20">
                     <button onClick={() => applyTemplate(previewTemplateId)} className="w-full bg-fresco text-white py-3 rounded-xl font-bold shadow-xl hover:bg-fresco transition">Usar este Diseño</button>
                   </div>
@@ -2330,7 +2336,7 @@ const confirmReset = () => {
               </button>
               <div className="h-full">
                 {/* 🚀 ACÁ VA: Ponemos isMockup={false} para que se vea GRANDE como en slugpage */}
-                <PhoneMockup activeTab={activeTab} data={data} products={products} categories={categories} previewTemplateId={null} isMockup={false} />
+                <PhoneMockup activeTab={activeTab} data={data} products={products} categories={categories} extras={mockExtras} previewTemplateId={null} isMockup={false} />
               </div>
             </div>
             <p className="mt-6 text-white font-black text-[10px] uppercase tracking-[0.4em] animate-pulse italic">Vista Previa Real</p>
