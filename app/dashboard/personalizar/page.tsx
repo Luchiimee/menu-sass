@@ -31,6 +31,8 @@ import Carta from '../../../components/templates/Carta';
 import Argentina from '../../../components/templates/Argentina';
 import Portada from '../../../components/templates/Portada';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
+import BrandColorsPanel from '@/components/dashboard/BrandColorsPanel';
+import { brandColumns } from '@/lib/brandColors';
 
 const ColorBubble = ({ label, value, onChange }: { label: string, value: string, onChange: (v: string) => void }) => (
   <div className="flex flex-col items-center gap-2">
@@ -669,8 +671,9 @@ const getTemplateConfig = () => {
       cat_active_text_color: defaults.cat_active_text_color || '#ffffff',
       // 🚀 ESTO ARREGLA LA BARRA BLANCA:
     search_bg_color: defaults.search_bg_color,
-      search_icon_color: defaults.search_icon_color
-   
+      search_icon_color: defaults.search_icon_color,
+      // Si el local tiene paleta de marca, la nueva plantilla toma esos colores en vez de los originales
+      ...(data.brand_primary ? brandColumns(templateId, data.brand_primary, data.brand_secondary, data.brand_mode || 'light') : {}),
     }); 
 
     setUnsavedChanges(true); 
@@ -703,6 +706,10 @@ const confirmReset = () => {
       cat_active_bg_color: defaults.cat_active_bg_color,
       cat_active_text_color: defaults.cat_active_text_color,
       show_banner: defaults.banner || false,
+      // Volver al original también olvida la paleta de marca
+      brand_primary: null,
+      brand_secondary: null,
+      brand_mode: null,
     }));
     setUnsavedChanges(true);
     setShowRestoreModal(false);
@@ -1026,6 +1033,17 @@ const confirmReset = () => {
                       </button>
                     </div>
                   </div>
+
+                  {/* COLORES DE MARCA (paletas + principal/secundario/fondo) */}
+                  {tConfig.editable && (
+                    <BrandColorsPanel
+                      data={data}
+                      onApply={(cols) => { setData((prev: any) => ({ ...prev, ...cols })); setUnsavedChanges(true); }}
+                      onOriginal={handleResetClick}
+                      onFineTune={() => setShowAdvanced(!showAdvanced)}
+                      fineTuneOpen={showAdvanced}
+                    />
+                  )}
 
                   {/* ESTILOS AVANZADOS */}
                   {showAdvanced && tConfig.editable && (

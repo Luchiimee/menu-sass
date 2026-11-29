@@ -1,5 +1,6 @@
 'use client';
 
+import { brandColumns } from '@/lib/brandColors';
 import { useState, useEffect, Suspense } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { Loader2, Lock, Clock, Check, Crown, Coffee, Utensils, Search, ShoppingBag, Zap, X, Heart, Sparkles, ArrowRight, Store, CheckCircle2 } from 'lucide-react';
@@ -480,6 +481,9 @@ useEffect(() => {
     
     if (user) {
       const defaults = TEMPLATE_DEFAULTS[id] || TEMPLATE_DEFAULTS['classic'];
+      // Si el local tiene paleta de marca, la plantilla nueva toma sus colores en vez de los originales
+      const { data: brand } = await supabase.from('restaurants').select('brand_primary, brand_secondary, brand_mode').eq('user_id', user.id).maybeSingle();
+      const brandCols = brand?.brand_primary ? brandColumns(id, brand.brand_primary, brand.brand_secondary, (brand.brand_mode as any) || 'light') : {};
 
       // HARD RESET: Mandamos todos los colores por defecto de la galería a la DB
     // HARD RESET: Mandamos todos los colores por defecto de la galería a la DB
@@ -503,11 +507,12 @@ useEffect(() => {
           cat_text_color: defaults.cat_text_color || '#999999',
           cat_title_color: defaults.cat_title_color || '#000000',
           search_bg_color: defaults.search_bg_color || '#f3f4f6',
-          search_icon_color: defaults.search_icon_color || '#9ca3af'
+          search_icon_color: defaults.search_icon_color || '#9ca3af',
+          ...brandCols,
       }).eq('user_id', user.id);
       
       setCurrentTemplate(id);
-      toast.success(`¡Diseño ${id.toUpperCase()} activado con sus colores originales!`);
+      toast.success(brand?.brand_primary ? `¡Diseño ${id.toUpperCase()} activado con los colores de tu marca!` : `¡Diseño ${id.toUpperCase()} activado con sus colores originales!`);
     }
     setSavingId(null);
   };
