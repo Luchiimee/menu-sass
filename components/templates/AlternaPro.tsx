@@ -257,9 +257,9 @@ export default function AlternaPro({
                       <span className="text-[10px] font-bold text-gray-400 mt-1">${v.price}</span>
                     </div>
                     <div className="flex items-center gap-4 bg-white px-2 py-1.5 rounded-2xl shadow-sm border border-gray-100">
-                      <button onClick={() => handleUpdateCount(v.label, -1)} className="text-red-500 active:scale-75"><Minus size={16} /></button>
-                      <span className="font-black text-sm w-4 text-center">{variationCounts[v.label] || 0}</span>
-                      <button onClick={() => handleUpdateCount(v.label, 1)} className="text-fresco active:scale-75"><Plus size={16} /></button>
+                      <button onClick={() => handleUpdateCount(String(idx), -1)} className="text-red-500 active:scale-75"><Minus size={16} /></button>
+                      <span className="font-black text-sm w-4 text-center">{variationCounts[String(idx)] || 0}</span>
+                      <button onClick={() => handleUpdateCount(String(idx), 1)} className="text-fresco active:scale-75"><Plus size={16} /></button>
                     </div>
                   </div>
                 ))}
@@ -290,11 +290,16 @@ export default function AlternaPro({
             <div className="p-6 pt-2 bg-white border-t border-gray-50">
               <button onClick={() => {
                 if (!isOpen && !isMockup) return setShowClosedModal(true);
-                Object.entries(variationCounts).forEach(([label, qty]) => {
+                // Clave = índice de la variación: el renglón viaja como `${id}-${idx}`, que es lo que
+                // entiende el checkout (convertCartForMp). Con el label ("uuid-250 GRAMOS") el pedido fallaba.
+                const vars = restaurant.selectedProduct.variations || [];
+                Object.entries(variationCounts).forEach(([key, qty]) => {
                   if (qty > 0) {
-                    const basePrice = (restaurant.selectedProduct.variations?.find((v:any) => v.label === label)?.price) || restaurant.selectedProduct.price;
-                    const parentId = label === 'principal' ? restaurant.selectedProduct.id : `${restaurant.selectedProduct.id}-${label}`;
-                    const parentName = label === 'principal' ? restaurant.selectedProduct.name : `${restaurant.selectedProduct.name} (${label})`;
+                    const variation = vars.length > 0 ? vars[Number(key)] : null;
+                    if (vars.length > 0 && !variation) return;
+                    const basePrice = variation ? variation.price : restaurant.selectedProduct.price;
+                    const parentId = variation ? `${restaurant.selectedProduct.id}-${key}` : restaurant.selectedProduct.id;
+                    const parentName = variation ? `${restaurant.selectedProduct.name} (${variation.label})` : restaurant.selectedProduct.name;
                     onAddToCart(
                       { ...restaurant.selectedProduct, id: parentId, name: parentName, price: Number(basePrice) },
                       qty,
