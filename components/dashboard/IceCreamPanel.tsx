@@ -117,6 +117,7 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
   const ice = ices[0] || null;
   const iceIds = ices.map(p => p.id).join(',');
   const [creating, setCreating] = useState(false);
+  const [newArm, setNewArm] = useState<{ name: string; kind: 'kilo' | 'cup' } | null>(null);
   const [linked, setLinked] = useState<Set<string>>(new Set());
   const [emptyCats, setEmptyCats] = useState<string[]>([]);
   const [newCat, setNewCat] = useState('');
@@ -178,14 +179,16 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
     return (nc?.id as string) || null;
   };
 
-  const createArmador = async (kind: 'kilo' | 'cup') => {
+  // Armador a medida: cualquier nombre (Vasito, Capelina, Milkshake…) y cuantos haga falta.
+  // kind solo elige con qué tamaños arranca (¼/½/1 kg o 1/2/3 bochas); después se editan libremente.
+  const createArmador = async (kind: 'kilo' | 'cup', customName?: string) => {
     setCreating(true);
     try {
       const categoryId = await ensureCategory();
       const sizes = kind === 'kilo' ? DEFAULT_SIZES : CUP_SIZES;
       const { data, error } = await supabase.from('products').insert({
         restaurant_id: restaurantId,
-        name: kind === 'kilo' ? 'Helado' : 'Cucurucho',
+        name: customName?.trim() || (kind === 'kilo' ? 'Helado' : 'Cucurucho'),
         description: kind === 'kilo' ? 'Elegí el tamaño y tus sabores favoritos.' : 'Elegí cuántas bochas y tus sabores.',
         price: 0, sale_type: 'peso', category_id: categoryId, menu_kind: 'helado', ice_channel: 'both',
         variations: sizes.map(s => ({ ...s, price: 0 })),
@@ -195,6 +198,7 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
       const ids = Array.from(linked);
       if (ids.length) await supabase.from('product_extras').insert(ids.map(extra_id => ({ product_id: data.id, extra_id })));
       setProducts([data, ...products]);
+      setNewArm(null);
     } catch (e: any) { notify('Error: ' + e.message); } finally { setCreating(false); }
   };
 
@@ -295,14 +299,31 @@ export default function IceCreamPanel({ supabase, restaurantId, products, setPro
         {ices.map(p => (
           <ArmadorCard key={p.id} product={p} supabase={supabase} products={products} setProducts={setProducts} notify={notify} onRemove={removeArmador} />
         ))}
-        <div className="flex flex-wrap items-center gap-3 px-1">
-          {!ices.some(p => /cucurucho|vaso|bocha/i.test(p.name)) && (
-            <button onClick={() => createArmador('cup')} disabled={creating} className="inline-flex items-center gap-1.5 text-sm font-bold text-fresco hover:underline disabled:opacity-50"><Plus size={15} /> Agregar cucurucho / vasito por bochas</button>
-          )}
-          {!ices.some(p => /kilo|helado/i.test(p.name) && !/cucurucho/i.test(p.name)) && (
-            <button onClick={() => createArmador('kilo')} disabled={creating} className="inline-flex items-center gap-1.5 text-sm font-bold text-fresco hover:underline disabled:opacity-50"><Plus size={15} /> Agregar helado por kilo</button>
-          )}
-        </div>
+        {newArm ? (
+          <div className={`${card} p-5 space-y-3`}>
+            <h3 className="font-extrabold text-gray-900">Nuevo armador</h3>
+            <input autoFocus className={input} placeholder="Nombre (ej: Vasito, Capelina, Milkshake)" value={newArm.name} onChange={e => setNewArm({ ...newArm, name: e.target.value })} onKeyDown={e => e.key === 'Enter' && newArm.name.trim() && createArmador(newArm.kind, newArm.name)} />
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Arranca con tamaños</p>
+              <div className="flex flex-wrap gap-2">
+                {([['cup', 'Por bochas (1, 2, 3)'], ['kilo', 'Por peso (¼, ½, 1 kg)']] as const).map(([k, label]) => (
+                  <button key={k} onClick={() => setNewArm({ ...newArm, kind: k })} className={`px-3 py-2 rounded-xl text-sm font-bold border transition ${newArm.kind === k ? 'bg-[#E8F7F1] text-[#17A06D] border-[#B8E8D4]' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>{label}</button>
+                ))}
+              </div>
+              <p className="text-[11px] text-gray-400 font-medium mt-2">Después podés cambiar los tamaños, precios y sabores por tamaño como en los demás.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => createArmador(newArm.kind, newArm.name)} disabled={!newArm.name.trim() || creating} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-fresco text-white text-sm font-bold disabled:opacity-40">
+                {creating ? <Loader2 className="animate-spin" size={16} /> : <Plus size={16} />} Crear
+              </button>
+              <button onClick={() => setNewArm(null)} className="px-4 py-2 rounded-xl text-sm font-bold text-gray-500 hover:bg-gray-100">Cancelar</button>
+            </div>
+          </div>
+        ) : (
+          <div className="px-1">
+            <button onClick={() => setNewArm({ name: '', kind: 'cup' })} disabled={creating} className="inline-flex items-center gap-1.5 text-sm font-bold text-fresco hover:underline disabled:opacity-50"><Plus size={15} /> Nuevo armador (vasito, capelina, milkshake…)</button>
+          </div>
+        )}
 
         {/* SABORES */}
         <div className={`${card} p-5`}>
