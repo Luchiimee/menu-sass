@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation'; 
 import { createBrowserClient } from '@supabase/ssr';
-import { Loader2, Plus, Search, Image as ImageIcon, Trash2, Edit2, UtensilsCrossed, Store, Zap, X, Save, UploadCloud, LayoutGrid, List, Check, Layers, DollarSign, AlignLeft, Tag, Clock, Info, Star, Video, AlertTriangle, Download } from 'lucide-react';
+import { Loader2, Plus, Search, Image as ImageIcon, Trash2, Edit2, UtensilsCrossed, Store, Zap, X, Save, UploadCloud, LayoutGrid, List, Check, Layers, DollarSign, AlignLeft, Tag, Clock, Info, Star, Video, AlertTriangle, Download, IceCream } from 'lucide-react';
 import Link from 'next/link';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
 import { isAdminEmail } from '@/lib/access';
@@ -31,6 +31,7 @@ const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [selectedExtras, setSelectedExtras] = useState<string[]>([]); 
 
   const [activeTab, setActiveTab] = useState<'products' | 'extras' | 'categories'>('products');
+  const [newArmadorSignal, setNewArmadorSignal] = useState(0);
   const [view, setView] = useState('list'); 
   const [isLocked, setIsLocked] = useState(true);
   const [showBestSellers, setShowBestSellers] = useState(false);
@@ -696,13 +697,18 @@ const maxProds = maxProductsForPlan(currentPlan);
                 <button onClick={() => changeView('grid')} className={`p-2 rounded-xl ${view === 'grid' ? 'bg-[#F0FAF6] text-[#17A06D]' : 'text-gray-400'}`}><LayoutGrid size={20}/></button>
             </div>
             {!isIce && (<>
-            <button onClick={() => setShowImportModal(true)} className="bg-white border border-gray-200 text-gray-700 px-4 py-3 min-h-[44px] rounded-2xl text-sm font-bold flex items-center gap-2 hover:bg-gray-50 transition shadow-sm active:scale-95">
+            <button onClick={() => setShowImportModal(true)} className="bg-white border border-gray-200 text-gray-700 px-4 py-3 min-h-[44px] rounded-2xl text-sm font-bold flex items-center gap-2 hover:bg-gray-50 transition shadow-sm active:scale-95">
                 <UploadCloud size={18}/> Importar productos
             </button>
             <button onClick={exportProducts} disabled={exporting} className="bg-white border border-gray-200 text-gray-700 px-4 py-3 min-h-[44px] rounded-2xl text-sm font-bold flex items-center gap-2 hover:bg-gray-50 transition shadow-sm active:scale-95 disabled:opacity-50">
                 {exporting ? <Loader2 size={18} className="animate-spin"/> : <Download size={18}/>} Exportar productos
             </button>
             </>)}
+            {isIce && (
+            <button onClick={() => { setActiveTab('products'); setNewArmadorSignal(n => n + 1); }} className="bg-white border border-gray-200 text-gray-700 px-4 py-3 min-h-[44px] rounded-2xl text-sm font-bold flex items-center gap-2 hover:bg-gray-50 transition shadow-sm active:scale-95">
+                <IceCream size={18}/> Nuevo armador
+            </button>
+            )}
             <button onClick={openCreateModal} className="bg-fresco text-white px-6 py-3 rounded-2xl font-bold flex items-center gap-2 hover:bg-[#17A06D] transition shadow-lg active:scale-95">
                 <Plus size={20}/> <span className="hidden lg:inline">Nuevo Producto</span>
             </button>
@@ -723,7 +729,7 @@ const maxProds = maxProductsForPlan(currentPlan);
 
 
 {/* --- PANEL HELADERÍA: antes del resto del menú --- */}
-{activeTab === 'products' && restaurantId && ['icecream-v1', 'icecream-grid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} /></div>)}
+{activeTab === 'products' && restaurantId && ['icecream-v1', 'icecream-grid'].includes(selectedTemplate || '') && (<div className="mt-6"><IceCreamPanel supabase={supabase} restaurantId={restaurantId} products={products} setProducts={setProducts} extras={availableExtras} setExtras={setAvailableExtras} notify={showToast} newArmadorSignal={newArmadorSignal} /></div>)}
 {isIce && activeTab === 'products' && listProducts.length > 0 && (<h3 className="mt-10 text-lg font-extrabold text-gray-900">Resto del menú</h3>)}
 {/* --- LISTADO DE PRODUCTOS CORREGIDO --- */}
 {activeTab === 'products' && (
@@ -1460,4 +1466,4 @@ const maxProds = maxProductsForPlan(currentPlan);
       )}
     </div>
   );
-}
+}
