@@ -8,7 +8,8 @@
 
 import crypto from 'crypto';
 
-export const MP_AUTH_URL = 'https://auth.mercadopago.com/authorization';
+// Dominio de Argentina: evita que Mercado Pago pida elegir el país antes de iniciar sesión.
+export const MP_AUTH_URL = 'https://auth.mercadopago.com.ar/authorization';
 export const MP_TOKEN_URL = 'https://api.mercadopago.com/oauth/token';
 export const MP_USERS_ME_URL = 'https://api.mercadopago.com/users/me';
 
