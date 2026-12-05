@@ -50,6 +50,16 @@ function loadMaps(): Promise<MapsLibs> {
 }
 
 // Pin del local, arrastrable. Única función que crea el pin.
+// Mapa estándar en gris, sin comercios, transporte ni edificios (mismo estilo que la app Android).
+// Ojo: si se migra a AdvancedMarkerElement con Map ID, este estilo deja de aplicarse (va en el estilo del Map ID).
+const SNAPPY_MAP_STYLE: google.maps.MapTypeStyle[] = [
+  { stylers: [{ saturation: -100 }] },
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'landscape.man_made', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+];
+
 // TODO: migrar a AdvancedMarkerElement (requiere Map ID) antes de que Google retire google.maps.Marker.
 function createLocalPin(
   libs: MapsLibs,
@@ -125,6 +135,7 @@ export default function DeliveryMapInner({ lat, lng, zonesKm, zoneColors, onPosi
           streetViewControl: false,
           fullscreenControl: false,
           clickableIcons: false,
+          styles: SNAPPY_MAP_STYLE,
         });
         libsRef.current = libs;
         mapRef.current = map;
