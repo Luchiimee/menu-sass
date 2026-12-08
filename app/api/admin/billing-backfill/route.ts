@@ -50,7 +50,7 @@ export async function GET(req: Request) {
   const begin = new Date(Date.now() - days * 86400000).toISOString();
   const end = new Date().toISOString();
   const found: { restaurant: string; payment: string; amount: number | null; status: string; date: string; matchedBy: string }[] = [];
-  const unmatched: { payment: string; description: string; amount: number | null; date: string }[] = [];
+  const unmatched: { payment: string; description: string; amount: number | null; status: string; date: string; payerEmail: string | null; subscription: string | null }[] = [];
   let saved = 0;
 
   for (let offset = 0; offset < 2000; offset += 100) {
@@ -63,7 +63,8 @@ export async function GET(req: Request) {
     for (const p of results) {
       const desc = String(p?.description ?? '');
       // Solo cobros de suscripción de Snappy (no los de los menús de los locales, que van a sus propias cuentas)
-      const looksSnappy = /snappy/i.test(desc) || !!p?.metadata?.preapproval_id || !!p?.point_of_interaction?.transaction_data?.subscription_id;
+      // (las suscripciones personales de la cuenta, p. ej. "Suscripción a Meli+", no son de Snappy)
+      const looksSnappy = /snappy/i.test(desc);
       if (!looksSnappy) continue;
 
       const subId = String(p?.metadata?.preapproval_id ?? p?.point_of_interaction?.transaction_data?.subscription_id ?? '');
@@ -75,7 +76,13 @@ export async function GET(req: Request) {
       else if (p?.payer?.email && byEmail.has(String(p.payer.email).toLowerCase())) { r = byEmail.get(String(p.payer.email).toLowerCase()); matchedBy = 'email'; }
 
       const amount = Number.isFinite(Number(p?.transaction_amount)) ? Number(p.transaction_amount) : null;
-      if (!r) { unmatched.push({ payment: String(p?.id), description: desc.slice(0, 80), amount, date: String(p?.date_created ?? '') }); continue; }
+      if (!r) {
+        unmatched.push({
+          payment: String(p?.id), description: desc.slice(0, 80), amount, status: String(p?.status ?? ''),
+          date: String(p?.date_created ?? ''), payerEmail: p?.payer?.email ?? null, subscription: subId || null,
+        });
+        continue;
+      }
 
       const row = rowFromMpPayment(p, r, new Date());
       if (!row) continue;
