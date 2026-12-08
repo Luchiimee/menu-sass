@@ -14,7 +14,7 @@ export type BillingPaymentRow = {
   status: RecordedStatus;
   status_detail: string | null;
   plan: string | null;
-  source: 'webhook' | 'cron';
+  source: 'webhook' | 'cron' | 'prorate';
   paid_at: string;
 };
 
@@ -58,9 +58,10 @@ export function rowFromMpPayment(
   };
 }
 
-// Fila de un cobro aprobado por el cron (todavía sin el detalle que después confirma el webhook).
+// Fila de un cobro aprobado por el cron o de un prorrateo de cambio de plan (todavía sin el detalle que después
+// confirma el webhook).
 export function rowFromCronCharge(
-  o: { restaurantId: string; paymentId: string | number; plan: string | null; amount: number | null },
+  o: { restaurantId: string; paymentId: string | number; plan: string | null; amount: number | null; source?: 'cron' | 'prorate' },
   now: Date,
 ): BillingPaymentRow {
   return {
@@ -71,7 +72,7 @@ export function rowFromCronCharge(
     status: 'approved',
     status_detail: null,
     plan: o.plan,
-    source: 'cron',
+    source: o.source ?? 'cron',
     paid_at: now.toISOString(),
   };
 }

@@ -35,6 +35,33 @@ export async function chargeSubscription({
   payerEmail,
   description,
 }: ChargeSubscriptionParams): Promise<ChargeResult> {
+  return chargeAmount({ customerId, cardId, cardBrand, amount: getPlanAmount(plan), payerEmail, description });
+}
+
+interface ChargeAmountParams {
+  customerId: string;
+  cardId: string;
+  cardBrand: string | null;
+  amount: number;
+  payerEmail: string;
+  description: string;
+  // Misma clave → Mercado Pago no repite el cobro (reintentos). Sin clave, una nueva por llamada.
+  idempotencyKey?: string;
+  // Se guarda en el pago: permite buscar después si ese cobro ya salió (prorrateos).
+  externalReference?: string;
+}
+
+// Cobra un monto cualquiera sobre una tarjeta guardada (prorrateos de cambio de plan).
+export async function chargeAmount({
+  customerId,
+  cardId,
+  cardBrand,
+  amount,
+  payerEmail,
+  description,
+  idempotencyKey,
+  externalReference,
+}: ChargeAmountParams): Promise<ChargeResult> {
   // 1. Crear card token desde la tarjeta guardada
   let cardToken: any;
   try {
@@ -77,7 +104,7 @@ export async function chargeSubscription({
   // 2. Cobrar con /v1/payments
   try {
     const paymentBody: Record<string, any> = {
-      transaction_amount: getPlanAmount(plan),
+      transaction_amount: amount,
       token:              cardToken.id,
       description,
       installments:       1,
@@ -89,16 +116,21 @@ export async function chargeSubscription({
     };
     // Solo enviamos payment_method_id si lo pudimos resolver (si no, MP lo infiere del token)
     if (paymentMethodId) paymentBody.payment_method_id = paymentMethodId;
+    if (externalReference) paymentBody.external_reference = externalReference;
 
     const paymentRes = await fetch(`${MP_BASE}/v1/payments`, {
       method: 'POST',
-      headers: mpHeaders(crypto.randomUUID()),
+      headers: mpHeaders(idempotencyKey || crypto.randomUUID()),
       body: JSON.stringify(paymentBody),
     });
     const payment = await paymentRes.json();
 
     if (paymentRes.ok && payment.status === 'approved') {
       return { outcome: 'approved', paymentId: payment.id };
+    }
+    // 5xx de MP: no es un rechazo de la tarjeta
+    if (paymentRes.status >= 500) {
+      return { outcome: 'error', detail: `Mercado Pago http=${paymentRes.status}` };
     }
 
     return {
@@ -107,6 +139,49 @@ export async function chargeSubscription({
     };
   } catch (err: any) {
     return { outcome: 'error', detail: err.message || 'Error de red al procesar el pago' };
+  }
+}
+
+// ¿Ya hay un pago APROBADO con esta referencia? (antes de reintentar un prorrateo, para no cobrar dos veces)
+// null si no se pudo consultar.
+export async function findApprovedPaymentByReference(reference: string): Promise<{ found: boolean; paymentId?: string } | null> {
+  try {
+    const res = await fetch(
+      `${MP_BASE}/v1/payments/search?external_reference=${encodeURIComponent(reference)}&sort=date_created&criteria=desc`,
+      { headers: mpHeaders() },
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const hit = (Array.isArray(data?.results) ? data.results : []).find((p: any) => p?.status === 'approved');
+    return hit ? { found: true, paymentId: String(hit.id) } : { found: false };
+  } catch {
+    return null;
+  }
+}
+
+// Tarjeta guardada para cobrar: la de la base (cobro por cron) o, con suscripción de MP, la primera del customer
+// (se busca por email si no hay mp_customer_id). null si no hay.
+export async function resolveSavedCard(r: {
+  mp_customer_id?: string | null;
+  mp_card_id?: string | null;
+  card_brand?: string | null;
+  owner_email?: string | null;
+}): Promise<{ customerId: string; cardId: string; brand: string | null } | null> {
+  try {
+    let customerId = r.mp_customer_id ?? null;
+    if (!customerId && r.owner_email) {
+      const sr = await fetch(`${MP_BASE}/v1/customers/search?email=${encodeURIComponent(r.owner_email)}`, { headers: mpHeaders() });
+      const sd = await sr.json().catch(() => null);
+      customerId = sd?.results?.[0]?.id ?? null;
+    }
+    if (!customerId) return null;
+    if (r.mp_card_id) return { customerId, cardId: r.mp_card_id, brand: r.card_brand ?? null };
+    const cr = await fetch(`${MP_BASE}/v1/customers/${customerId}/cards`, { headers: mpHeaders() });
+    const cards = await cr.json().catch(() => null);
+    const card = Array.isArray(cards) ? cards[0] : null;
+    return card ? { customerId, cardId: String(card.id), brand: card.payment_method?.id ?? null } : null;
+  } catch {
+    return null;
   }
 }
 

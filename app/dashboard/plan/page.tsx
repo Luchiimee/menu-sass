@@ -14,6 +14,7 @@ import { PRE_NO_ID_CODE, PRE_NO_ID_MESSAGE } from "@/lib/cancelDecision";
 import { whatsappLink } from "@/lib/email/contact";
 import { PLAN_PRICES, PLAN_ORIGINAL_PRICES, formatARS } from "@/lib/plans";
 import { pickShownCard, cardBrandName } from "@/lib/cardDisplay";
+import { quotePlanChange } from "@/lib/planProration";
 
 type Restaurant = {
   id: string | null;
@@ -31,6 +32,8 @@ type Restaurant = {
   card_last_four?: string | null;
   card_brand?: string | null;
   mp_customer_id?: string | null;
+  // Tarjeta guardada para el cobro por cron (sin suscripción de MP)
+  mp_card_id?: string | null;
   // Motivo del último cobro rechazado por el cron (status_detail de MP); lo escribe el servidor
   last_charge_error?: string | null;
 };
@@ -129,7 +132,8 @@ function PlanContent() {
   const [showProrateConfirm, setShowProrateConfirm] = useState(false);
   const [pendingPlanChange, setPendingPlanChange] = useState<string | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-  const [estimatedProrate, setEstimatedProrate] = useState<{ amount: number; days: number }>({ amount: 0, days: 0 });
+  // Vista previa del cambio de plan (GET /api/subscriptions/change): cuánto hoy y cuánto/cuándo el próximo cobro
+  const [estimatedProrate, setEstimatedProrate] = useState<{ amount: number; days: number; newPrice: number; nextChargeDate: string | null; reason: string }>({ amount: 0, days: 0, newPrice: 0, nextChargeDate: null, reason: '' });
   const [pendingPhone, setPendingPhone] = useState<string | null>(null);
   const [savingPhone, setSavingPhone] = useState(false);
   // Próximo cobro real (de la suscripción en MP o de la base); null = se usa el cálculo por defecto
@@ -279,34 +283,38 @@ function PlanContent() {
   };
 
 
+  // Paga una suscripción: de MP, con tarjeta y cobro por cron, o re-suscripta con días pagos (lib/planChange).
+  const hasBillingSub = () => {
+    const st = restaurant.subscription_status;
+    const graceFuture = !!restaurant.grace_period_until && new Date(restaurant.grace_period_until) > new Date();
+    return (!!restaurant.mp_preapproval_id && (st === 'active' || st === 'authorized'))
+      || (!!restaurant.mp_card_id && st === 'active')
+      || (!!restaurant.mp_card_id && st === 'cancelled' && graceFuture);
+  };
+
   const executePlanChange = async (planId: string) => {
     setProcessingPlan(planId);
     try {
-      const hasActiveSub = restaurant.mp_preapproval_id &&
-        (restaurant.subscription_status === 'active' || restaurant.subscription_status === 'authorized');
-
-      if (hasActiveSub) {
+      if (hasBillingSub()) {
         const res = await fetch('/api/subscriptions/change', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, plan: planId, email: profile.email }),
+          body: JSON.stringify({ plan: planId }),
         });
-        if (res.status === 409) {
-          // El servidor no deja cambiar el plan con este estado de suscripción: no se cambió nada
-          const blocked = await res.json().catch(() => ({}));
-          toast.error(blocked.message || 'Para cambiar de plan con tu suscripción actual usá el flujo de pago.');
-          return; // no se refresca el estado local
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          // 402: el banco rechazó el cobro de la diferencia → no se cambió nada. Otros: no se cambió nada.
+          toast.error(data.message || data.error || 'No se pudo cambiar el plan', { duration: 8000 });
+          return;
         }
-        if (!res.ok) throw new Error('Error al cambiar plan');
-        const data = await res.json();
-        // El server compara contra el monto real del preapproval (puede ser un precio viejo)
-        const isUpgrade: boolean = data.isUpgrade ?? (prices[planId] > prices[restaurant.subscription_plan as string]);
-        if (isUpgrade && data.proratedAmount > 0 && data.prorateCharged) {
-          toast.success(`Plan cambiado a ${planId.toUpperCase()}. Se cobró $${data.proratedAmount.toLocaleString('es-AR')} por los ${data.daysRemaining} días restantes.`, { duration: 6000 });
-        } else if (isUpgrade && data.proratedAmount > 0 && !data.prorateCharged) {
-          toast.warning(`Plan cambiado a ${planId.toUpperCase()}, pero no se pudo cobrar el prorrateo. Revisá tu tarjeta — se intentará en el próximo ciclo.`, { duration: 7000 });
+        const next = data.nextChargeDate ? fmtArDay(new Date(data.nextChargeDate)) : 'tu próximo cobro';
+        const monthly = formatARS(data.newPrice ?? prices[planId]);
+        if (data.charged) {
+          toast.success(`Listo, ya tenés ${planId.toUpperCase()}. Se cobró ${formatARS(data.amountToday)} de diferencia. Desde el ${next}: ${monthly}/mes.`, { duration: 8000 });
+        } else if (data.pending) {
+          toast.success(`Listo, ya tenés ${planId.toUpperCase()}. La diferencia de ${formatARS(data.amountToday)} se va a cobrar en los próximos días. Desde el ${next}: ${monthly}/mes.`, { duration: 9000 });
         } else {
-          toast.success(`Plan cambiado a ${planId.toUpperCase()}. El nuevo precio aplica desde tu próximo ciclo.`);
+          toast.success(`Listo, ya tenés ${planId.toUpperCase()}. Hoy no pagás nada. Desde el ${next}: ${monthly}/mes.`, { duration: 8000 });
         }
       } else {
         // La elección de plan sin cobro la escribe el servidor (subscription_plan no se escribe desde el navegador)
@@ -325,6 +333,7 @@ function PlanContent() {
       }
       setRestaurant(prev => ({ ...prev, subscription_plan: planId }));
       window.dispatchEvent(new Event("profile-updated"));
+      if (hasBillingSub()) refreshRestaurantData();
     } catch {
       toast.error("No se pudo cambiar el plan");
     } finally {
@@ -334,25 +343,25 @@ function PlanContent() {
 
   const handleChangePlan = async (planId: 'light' | 'go' | 'plus') => {
     if (planId === restaurant.subscription_plan) return;
-    const hasActiveSub = restaurant.mp_preapproval_id &&
-      (restaurant.subscription_status === 'active' || restaurant.subscription_status === 'authorized');
-
-    // Con suscripción activa siempre pedimos el preview al server: el monto actual
-    // sale del preapproval de MP, no del precio de lista (si es downgrade, prorrateo = 0).
-    if (hasActiveSub) {
+    // Con suscripción paga siempre se muestra antes cuánto se paga hoy y cuánto desde el próximo cobro.
+    if (hasBillingSub()) {
       setProcessingPlan(planId);
       try {
-        const res = await fetch(`/api/subscriptions/change?userId=${userId}&plan=${planId}`);
+        const res = await fetch(`/api/subscriptions/change?plan=${planId}`);
         const preview = await res.json();
-        if (preview.proratedAmount > 0) {
-          setEstimatedProrate({ amount: preview.proratedAmount, days: preview.daysRemaining });
-          setPendingPlanChange(planId);
-          setShowProrateConfirm(true);
-          return;
-        }
+        if (!res.ok) { toast.error(preview.error || 'No se pudo calcular el cambio'); return; }
+        setEstimatedProrate({
+          amount: preview.amountToday ?? 0, days: preview.daysRemaining ?? 0, newPrice: preview.newPrice ?? prices[planId],
+          nextChargeDate: preview.nextChargeDate ?? null, reason: preview.reason ?? '',
+        });
+        setPendingPlanChange(planId);
+        setShowProrateConfirm(true);
+      } catch {
+        toast.error('No se pudo calcular el cambio');
       } finally {
         setProcessingPlan(null);
       }
+      return;
     }
     executePlanChange(planId);
   };
@@ -506,6 +515,17 @@ function PlanContent() {
   // como siempre. NO habilita reactivar: los botones de tarjeta y de reactivar siguen ocultos mientras dure la gracia
   // (reactivar cobra en el acto y se pagaría dos veces el período); al vencer sale el flujo normal "Re-activar".
   const serviceActiveAfterCancel = isCancelled && inGracePeriod && (!!restaurant.first_paid_at || !!restaurant.mp_customer_id);
+  // Canceló, le quedan días pagos y ya volvió a cargar tarjeta: el cron cobra al vencer la gracia (lib/planChange 'resub').
+  const resubscribed = isCancelled && inGracePeriod && !!restaurant.mp_card_id;
+  // Puede volver a suscribirse sin pagar dos veces: canceló con días pagos y todavía no cargó tarjeta.
+  const canResubscribe = serviceActiveAfterCancel && !resubscribed;
+  // Al volver a suscribirse eligiendo otro plan: cuánto paga hoy (misma regla que el servidor) y desde cuándo el mensual.
+  const resubQuote = (planId: string) => quotePlanChange({
+    currentPrice: prices[restaurant.subscription_plan as string] ?? 0,
+    newPrice: prices[planId] ?? 0,
+    renewal: restaurant.grace_period_until ?? null,
+    now: new Date(),
+  });
   const shownCard = pickShownCard({ last4: restaurant.card_last_four, brand: restaurant.card_brand }, linkedCard);
   const graceUntilShort = restaurant.grace_period_until
     ? new Date(restaurant.grace_period_until).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })
@@ -546,22 +566,33 @@ function PlanContent() {
         </div>
       )}
 
-      {/* Modal de confirmación de prorrateo */}
+      {/* Modal de confirmación del cambio de plan: hoy y desde el próximo cobro */}
       {showProrateConfirm && pendingPlanChange && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-[2rem] w-full max-w-sm shadow-2xl p-8 animate-in zoom-in-95 duration-200">
-            <h3 className="font-black text-lg uppercase italic tracking-tighter text-gray-900 mb-2">
+            <h3 className="font-black text-lg uppercase italic tracking-tighter text-gray-900 mb-4">
               Cambiar a Plan {pendingPlanChange.toUpperCase()}
             </h3>
-            <p className="text-sm text-gray-500 mb-4">
-              Por los <span className="font-black text-gray-900">{estimatedProrate.days} días</span> restantes del ciclo actual, se te cobrará ahora:
-            </p>
-            <p className="text-3xl font-black text-gray-900 mb-6">
-              ${estimatedProrate.amount.toLocaleString('es-AR')}
-            </p>
-            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-6">
-              A partir del próximo ciclo se cobra {formatARS(prices[pendingPlanChange])}/mes completo.
-            </p>
+            <div className="space-y-3 mb-6">
+              <div className="p-4 bg-gray-50 rounded-2xl">
+                <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Hoy pagás</p>
+                <p className="text-2xl font-black text-gray-900">{estimatedProrate.amount > 0 ? formatARS(estimatedProrate.amount) : 'Nada'}</p>
+                <p className="text-[11px] text-gray-500 font-semibold mt-1 leading-snug">
+                  {estimatedProrate.amount > 0
+                    ? `La diferencia por los ${estimatedProrate.days} días que faltan para tu próximo cobro.`
+                    : estimatedProrate.reason === 'near_renewal'
+                      ? `Faltan ${estimatedProrate.days} ${estimatedProrate.days === 1 ? 'día' : 'días'} para tu próximo cobro: no te cobramos la diferencia.`
+                      : 'Al bajar de plan no se cobra ni se devuelve nada.'}
+                </p>
+              </div>
+              <div className="p-4 bg-gray-50 rounded-2xl">
+                <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
+                  Desde {estimatedProrate.nextChargeDate ? `el ${fmtArDay(new Date(estimatedProrate.nextChargeDate))}` : 'tu próximo cobro'}
+                </p>
+                <p className="text-2xl font-black text-gray-900">{formatARS(estimatedProrate.newPrice)}<span className="text-sm text-gray-400 font-bold"> /mes</span></p>
+              </div>
+              <p className="text-[10px] text-gray-400 font-bold">El plan nuevo se activa en el momento.</p>
+            </div>
             <div className="flex gap-3">
               <button
                 onClick={() => { setShowProrateConfirm(false); setPendingPlanChange(null); }}
@@ -573,7 +604,7 @@ function PlanContent() {
                 onClick={() => { setShowProrateConfirm(false); executePlanChange(pendingPlanChange); }}
                 className="flex-1 py-3 bg-black text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-gray-900"
               >
-                Confirmar y cambiar
+                Confirmar
               </button>
             </div>
           </div>
@@ -672,12 +703,24 @@ function PlanContent() {
                     {isActive && !inGracePeriod && <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wide mt-1">Próximo cobro: <span className="text-gray-900">{getChargeDate()}</span></p>}
                   </div>
 
-                  {inGracePeriod && serviceActiveAfterCancel && (
+                  {resubscribed && (
                     <div className="p-4 bg-[#F0FAF6] rounded-2xl border border-[#E8F7F1]">
                       <p className="text-[10px] text-[#17A06D] font-black uppercase leading-relaxed">
-                        Tu servicio sigue activo hasta el <span className="underline">{graceUntilShort}</span>.
-                        Después de esa fecha vas a poder re-activar tu suscripción.
+                        Te volviste a suscribir. Tu próximo cobro es el <span className="underline">{graceUntilShort}</span> por {formatARS(prices[restaurant.subscription_plan as string] ?? 0)}.
                       </p>
+                    </div>
+                  )}
+                  {canResubscribe && (
+                    <div className="p-4 bg-brasa/10 rounded-2xl border border-brasa/10 space-y-3">
+                      <p className="text-[10px] text-brasa font-black uppercase leading-relaxed">
+                        Cancelaste tu plan. Seguís con {String(restaurant.subscription_plan ?? '').toUpperCase()} hasta el <span className="underline">{graceUntilShort}</span>.
+                      </p>
+                      <p className="text-[10px] text-gray-500 font-bold leading-snug">
+                        Si querés seguir, volvé a suscribirte con tu tarjeta: no se te cobra nada hasta el {graceUntilShort}.
+                      </p>
+                      <button onClick={() => handleOpenPaymentForm(restaurant.subscription_plan!)} className="w-full py-2.5 text-[9px] font-black uppercase italic tracking-tighter rounded-xl bg-black text-white">
+                        Volver a suscribirme 💳
+                      </button>
                     </div>
                   )}
                   {inGracePeriod && !serviceActiveAfterCancel && (
@@ -745,7 +788,7 @@ function PlanContent() {
           <div className="mb-6 border-b border-gray-100 pb-6">
             <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Cambiar Plan</p>
             <h2 className="text-2xl font-black text-gray-900 uppercase italic tracking-tighter mt-1">Planes Disponibles</h2>
-            <p className="text-[11px] text-gray-400 font-bold mt-1">Podés subir o bajar de plan en cualquier momento. El cambio aplica desde el próximo ciclo.</p>
+            <p className="text-[11px] text-gray-400 font-bold mt-1">Podés subir o bajar de plan cuando quieras y el cambio es inmediato. Si subís, pagás hoy la diferencia por los días que faltan para tu próximo cobro; si faltan 5 días o menos, no pagás nada hasta ese cobro.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -804,7 +847,17 @@ function PlanContent() {
                       Configurar Pago 💳
                     </button>
                   )}
-                  {isCurrent && needsPayment && inGracePeriod && (
+                  {isCurrent && canResubscribe && (
+                    <button onClick={() => handleOpenPaymentForm(plan.id)} className="w-full py-3 bg-black text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-gray-900 transition-colors">
+                      Volver a suscribirme 💳
+                    </button>
+                  )}
+                  {isCurrent && resubscribed && (
+                    <div className="w-full py-3 bg-gray-50 text-gray-500 rounded-xl text-[10px] font-black uppercase tracking-widest text-center border border-gray-100">
+                      Plan Activo ✓
+                    </div>
+                  )}
+                  {isCurrent && needsPayment && inGracePeriod && !serviceActiveAfterCancel && !resubscribed && (
                     <div className="w-full py-3 bg-[#F0FAF6] text-fresco rounded-xl text-[9px] font-black uppercase tracking-widest text-center border border-[#E8F7F1] px-2 leading-relaxed">
                       Disponible desde el {graceUntilFormatted}
                     </div>
@@ -825,7 +878,25 @@ function PlanContent() {
                       }
                     </button>
                   )}
-                  {!isCurrent && inGracePeriod && (
+                  {!isCurrent && canResubscribe && (
+                    <button
+                      onClick={() => handleOpenPaymentForm(plan.id)}
+                      disabled={processingPlan !== null}
+                      className="w-full py-3 border border-gray-200 text-gray-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-gray-50 hover:border-gray-900 hover:text-gray-900 transition-all disabled:opacity-50"
+                    >
+                      Volver con {plan.name}
+                    </button>
+                  )}
+                  {!isCurrent && resubscribed && (
+                    <button
+                      onClick={() => handleChangePlan(plan.id)}
+                      disabled={processingPlan !== null}
+                      className="w-full py-3 border border-gray-200 text-gray-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-gray-50 hover:border-gray-900 hover:text-gray-900 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                      {processingPlan === plan.id ? <Loader2 size={13} className="animate-spin" /> : `Cambiar a ${plan.name}`}
+                    </button>
+                  )}
+                  {!isCurrent && inGracePeriod && !serviceActiveAfterCancel && !resubscribed && (
                     <div className="w-full py-3 bg-gray-50 text-gray-400 rounded-xl text-[9px] font-black uppercase tracking-widest text-center border border-gray-100">
                       Disponible desde el {graceUntilFormatted}
                     </div>
@@ -852,6 +923,11 @@ function PlanContent() {
               inline={true}
               currentCard={paymentMode === 'update-card' ? linkedCard : null}
               chargesNow={isPaused}
+              subtitle={canResubscribe ? (() => {
+                const q = resubQuote(paymentPlan);
+                const monthly = `${formatARS(prices[paymentPlan] ?? 0)}/mes desde el ${graceUntilShort}`;
+                return q.amountToday > 0 ? `Hoy: ${formatARS(q.amountToday)} de diferencia · ${monthly}` : `Hoy no pagás nada · ${monthly}`;
+              })() : undefined}
               onSuccess={handlePaymentSuccess}
               onChargeFailed={refreshRestaurantData}
               onClose={() => setShowPaymentForm(false)}

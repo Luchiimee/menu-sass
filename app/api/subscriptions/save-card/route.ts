@@ -9,6 +9,8 @@ import { trialBaseDate } from '@/lib/trialBase';
 import { sendEmail } from '@/lib/email/send';
 import { chooseThanksMode } from '@/lib/email/thanks';
 import { sendThanks, emailLogThanksDb } from '@/lib/email/thanksRun';
+import { PLAN_CHANGE_SELECT, applyPlanChange } from '@/lib/planChange';
+import { isPlanId } from '@/lib/plans';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -138,11 +140,16 @@ export async function POST(req: Request) {
       profile?.first_name ?? ''
     );
 
+    // 4.a VOLVER A SUSCRIBIRSE con días pagos: canceló pero su período sigue vigente (gracia futura). No se cobra
+    // ahora (ya pagó hasta esa fecha): se guarda la tarjeta y el cron cobra al vencer la gracia (cron/charge ya cobra
+    // cancelled + gracia vencida + mp_card_id). Si elige un plan más caro, la diferencia va por lib/planChange.
+    const resubscribe = restaurant.subscription_status === 'cancelled' && inGrace;
+
     // 4.b REACTIVACIÓN: si estaba pausada/cancelada, autorizamos la suscripción
     // con el token del navegador (que SÍ trae el CVV que MP exige). El token es
     // de un solo uso, así que va directo al preapproval — NO lo gastamos guardando
     // la tarjeta aparte. MP guarda la tarjeta y maneja los cobros mensuales solo.
-    if (restaurant.subscription_status === 'cancelled' || restaurant.subscription_status === 'paused') {
+    if (!resubscribe && (restaurant.subscription_status === 'cancelled' || restaurant.subscription_status === 'paused')) {
       const effectivePlan = planId || restaurant.subscription_plan;
 
       // Limpiar tarjetas viejas del customer antes de asociar la nueva
@@ -299,8 +306,15 @@ export async function POST(req: Request) {
     };
     if (release.clearId) updatePayload.mp_preapproval_id = null;
 
-    if (planId) updatePayload.subscription_plan = planId;
+    // Re-suscripción: el plan nuevo (si cambia) lo aplica lib/planChange después de guardar la tarjeta, porque
+    // puede llevar el cobro de la diferencia. Sin cambio de plan, nada más que la tarjeta.
+    const resubNewPlan = resubscribe && isPlanId(planId) && planId !== restaurant.subscription_plan ? planId : null;
+    if (planId && !resubscribe) updatePayload.subscription_plan = planId;
     if (trialEndsAt) updatePayload.trial_ends_at = trialEndsAt;
+    if (resubscribe) {
+      updatePayload.last_charge_error = null;
+      updatePayload.last_charge_error_at = null;
+    }
 
     const { error: updateError } = await supabase
       .from('restaurants')
@@ -313,6 +327,33 @@ export async function POST(req: Request) {
         { error: 'Error al guardar datos en la base de datos' },
         { status: 500 }
       );
+    }
+
+    // 8.a Re-suscripción a otro plan: cobro de la diferencia si sube (reglas de lib/planProration). Si la tarjeta
+    // rechaza ese cobro, se deshace todo: no queda re-suscripto y ve el motivo.
+    if (resubscribe) {
+      let planResult: any = null;
+      if (resubNewPlan) {
+        const { data: fresh } = await supabase.from('restaurants').select(PLAN_CHANGE_SELECT).eq('user_id', userId).maybeSingle();
+        planResult = await applyPlanChange(supabase, { ...fresh, owner_email: (fresh as any)?.owner_email || email }, resubNewPlan);
+        if (!planResult.ok) {
+          await supabase.from('restaurants').update({ mp_card_id: null, card_last_four: null, card_brand: null }).eq('user_id', userId);
+          await fetch(`${MP_BASE}/v1/customers/${customerId}/cards/${cardId}`, { method: 'DELETE', headers: mpHeaders() }).catch(() => null);
+          return NextResponse.json({ error: planResult.message, code: planResult.code }, { status: planResult.status });
+        }
+      }
+      return NextResponse.json({
+        success: true,
+        resubscribed: true,
+        card_last_four: cardLastFour,
+        card_brand: cardBrand,
+        plan: resubNewPlan ?? restaurant.subscription_plan,
+        firstChargeDate: restaurant.grace_period_until,
+        amountToday: planResult?.amountToday ?? 0,
+        // ojo: no usar 'charged' (el formulario lo lee como cobro de reactivación fallido)
+        prorateCharged: planResult?.charged ?? false,
+        pending: planResult?.pending ?? false,
+      });
     }
 
     // 8.b Gracias: tarjeta guardada sin cobro. No cambia la respuesta ni lo guardado.

@@ -15,6 +15,8 @@ interface PaymentFormProps {
   currentCard?: { brand: string; last4: string; expMonth: number; expYear: number } | null;
   // Cuenta pausada: al guardar la tarjeta se intenta el cobro ahora (reactivación). Solo cambia el aviso.
   chargesNow?: boolean;
+  // Texto bajo el título (p. ej. al volver a suscribirse: cuánto hoy y desde cuándo el mensual). Sin él, el de siempre.
+  subtitle?: string;
   onSuccess: () => void;
   onChargeFailed?: () => void;
   onClose: () => void;
@@ -33,6 +35,7 @@ export default function PaymentForm({
   inline = false,
   currentCard = null,
   chargesNow = false,
+  subtitle,
   onSuccess,
   onChargeFailed,
   onClose,
@@ -115,6 +118,18 @@ export default function PaymentForm({
         return;
       }
 
+      if (data.resubscribed) {
+        const day = data.firstChargeDate
+          ? new Date(data.firstChargeDate).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' })
+          : 'tu próximo cobro';
+        const extra = data.prorateCharged
+          ? ` Se cobró ${formatARS(data.amountToday)} de diferencia.`
+          : data.pending ? ` La diferencia de ${formatARS(data.amountToday)} se cobra en los próximos días.` : '';
+        toast.success(`¡Listo, te volviste a suscribir!${extra} Tu próximo cobro es el ${day}.`, { duration: 8000 });
+        onSuccess();
+        return;
+      }
+
       toast.success(data.charged === true
         ? '¡Suscripción reactivada!'
         : mode === 'update-card'
@@ -145,7 +160,7 @@ export default function PaymentForm({
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">
               {isUpdateCard
                 ? 'Ingresá tu nueva tarjeta de pago'
-                : `${formatARS(amount)} / mes · 14 días gratis`}
+                : subtitle ?? `${formatARS(amount)} / mes · 14 días gratis`}
             </p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-xl transition-colors">
