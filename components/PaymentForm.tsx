@@ -17,6 +17,8 @@ interface PaymentFormProps {
   chargesNow?: boolean;
   // Texto bajo el título (p. ej. al volver a suscribirse: cuánto hoy y desde cuándo el mensual). Sin él, el de siempre.
   subtitle?: string;
+  // Volver a suscribirse tras cancelar (con días pagos): cambia título y botón.
+  resubscribe?: boolean;
   onSuccess: () => void;
   onChargeFailed?: () => void;
   onClose: () => void;
@@ -36,6 +38,7 @@ export default function PaymentForm({
   currentCard = null,
   chargesNow = false,
   subtitle,
+  resubscribe = false,
   onSuccess,
   onChargeFailed,
   onClose,
@@ -155,7 +158,7 @@ export default function PaymentForm({
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <div>
             <h2 className="font-black text-lg uppercase italic tracking-tighter text-gray-900">
-              {isUpdateCard ? 'Nueva Tarjeta' : `Activar Plan ${plan.toUpperCase()}`}
+              {isUpdateCard ? 'Nueva Tarjeta' : resubscribe ? `Volver con Plan ${plan.toUpperCase()}` : `Activar Plan ${plan.toUpperCase()}`}
             </h2>
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">
               {isUpdateCard
@@ -230,7 +233,7 @@ export default function PaymentForm({
             <button type="submit" disabled={submitting || loading} className="w-full py-3.5 bg-black text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-gray-900 transition-colors disabled:opacity-50">
               {submitting
                 ? <Loader2 className="animate-spin" size={14} />
-                : <><CreditCard size={14} /> {isUpdateCard ? 'Guardar Tarjeta' : 'Activar Suscripción'}</>
+                : <><CreditCard size={14} /> {isUpdateCard ? 'Guardar Tarjeta' : resubscribe ? 'Volver a suscribirme' : 'Activar Suscripción'}</>
               }
             </button>
           </form>

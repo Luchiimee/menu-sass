@@ -923,6 +923,7 @@ function PlanContent() {
               inline={true}
               currentCard={paymentMode === 'update-card' ? linkedCard : null}
               chargesNow={isPaused}
+              resubscribe={canResubscribe}
               subtitle={canResubscribe ? (() => {
                 const q = resubQuote(paymentPlan);
                 const monthly = `${formatARS(prices[paymentPlan] ?? 0)}/mes desde el ${graceUntilShort}`;
