@@ -192,7 +192,9 @@ function PlanContent() {
             subscription_plan: restData.subscription_plan || null,
             subscription_status: restData.subscription_status || 'trialing',
           });
-          if (restData.mp_preapproval_id) fetchLinkedCard();
+          // La tarjeta guardada se busca también con el modelo viejo (mp_card_id) o con una diferencia pendiente:
+          // con ella el cobro de la diferencia pide solo el código de seguridad.
+          if (restData.mp_preapproval_id || restData.mp_card_id || Number(restData.pending_prorate_amount) > 0) fetchLinkedCard();
           fetchNextCharge();
           try {
             const { data: pays, error: paysError } = await supabase
