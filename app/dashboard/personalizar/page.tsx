@@ -580,7 +580,10 @@ hero_drink_size: rest.hero_drink_size || '500cc',
       });
 
       // Modal de bienvenida (primera vez en Personalizar)
-      if (!rest.personalizar_intro_seen) setShowWelcomeModal(true);
+      // Se guarda en la base y también en este navegador: si el guardado en la base falló alguna vez, no vuelve a salir.
+      let seenHere = false;
+      try { seenHere = localStorage.getItem(`snappy_personalizar_intro_${rest.id}`) === '1'; } catch { /* sin storage */ }
+      if (!rest.personalizar_intro_seen && !seenHere) setShowWelcomeModal(true);
 
       // Carga de productos y categorías (lo que ya tenías abajo)
       setIsLocked(!rest.subscription_plan && !isSuperAdmin);
@@ -599,8 +602,11 @@ hero_drink_size: rest.hero_drink_size || '500cc',
 
   const handleCloseWelcomeModal = async () => {
     setShowWelcomeModal(false);
-    if (!restaurantId) return;
-    await supabase.from('restaurants').update({ personalizar_intro_seen: true }).eq('id', restaurantId);
+    const id = restaurantId || data?.id;
+    if (!id) return;
+    try { localStorage.setItem(`snappy_personalizar_intro_${id}`, '1'); } catch { /* sin storage */ }
+    const { error } = await supabase.from('restaurants').update({ personalizar_intro_seen: true }).eq('id', id);
+    if (error) console.error('[personalizar] no se guardó personalizar_intro_seen', error.code);
   };
 
 const getTemplateConfig = () => {
@@ -826,7 +832,9 @@ const confirmReset = () => {
   try {
     // alias_transferencia / efectivo_enabled / transferencia_enabled se administran
     // desde /dashboard/pagos — los excluimos para no pisarlos con datos viejos de este form
-    const { id, created_at, categories, products, fetched_extras, alias_transferencia, efectivo_enabled, transferencia_enabled, ...updates } = data;
+    // personalizar_intro_seen tampoco: data lo trae como estaba al cargar (false) y el guardado lo volvía a poner en
+    // false después de cerrar el cartel de bienvenida, por eso aparecía varias veces.
+    const { id, created_at, categories, products, fetched_extras, alias_transferencia, efectivo_enabled, transferencia_enabled, personalizar_intro_seen, ...updates } = data;
     const restaurantUpdates = { ...updates };
     // Turnos de entrega no incluidos en Light (salvo admin): nunca se guardan activos
     if (!canUseScheduledDelivery(currentPlan, isAdmin)) restaurantUpdates.scheduled_delivery_enabled = false;
@@ -1969,7 +1977,7 @@ const confirmReset = () => {
                         >
                             <div className={`w-full aspect-[9/16] rounded-[1.25rem] border-2 overflow-hidden relative transition-all ${selected ? 'border-fresco ring-4 ring-[#F0FAF6]' : 'border-gray-100 hover:border-fresco'}`}>
                                 <div className="absolute inset-0 overflow-hidden" style={bioBackgroundStyle(sample)}>
-                                    <div className="pointer-events-none origin-top-left px-5 pt-10" style={{ width: 320, transform: 'scale(0.3)' }}>
+                                    <div className="pointer-events-none absolute top-0 left-1/2 px-5 pt-10" style={{ width: 320, transform: 'translateX(-50%) scale(0.34)', transformOrigin: 'top center' }}>
                                         <BioPage
                                             data={sample}
                                             links={sampleLinks}
