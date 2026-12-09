@@ -84,6 +84,8 @@ export default function PaymentForm({
     setLoading(false);
   };
 
+  const isUpdateCardMode = mode === 'update-card';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mpRef.current || submitting) return;
@@ -104,9 +106,18 @@ export default function PaymentForm({
         } catch { /* sin segundo token: el servidor lo informa */ }
       }
 
+      // Otro token más para dejar la tarjeta guardada en Mercado Pago: así, al subir de plan, solo se pide el CVV
+      let saveCardTokenId: string | undefined;
+      if (!isUpdateCardMode) {
+        try {
+          const t3 = await mpRef.current.fields.createCardToken({ cardholderName, identificationType: 'DNI', identificationNumber: docNumber });
+          saveCardTokenId = t3?.id;
+        } catch { /* sin él, al subir de plan se pide la tarjeta completa */ }
+      }
+
       const endpoint = '/api/subscriptions/save-card';
       const body = {
-        token: token.id, email: userEmail, planId: plan, prorateToken: prorateTokenId,
+        token: token.id, email: userEmail, planId: plan, prorateToken: prorateTokenId, saveCardToken: saveCardTokenId,
         // Solo para mostrar la tarjeta en el panel (el servidor lo valida: 4 dígitos o se ignora)
         cardLast4: typeof token?.last_four_digits === 'string' ? token.last_four_digits : undefined,
       };

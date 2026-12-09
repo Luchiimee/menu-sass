@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getSessionUser } from '@/lib/auth-server';
-import { createSubscription, friendlyChargeError, cancelPreapproval } from '@/lib/mercadopagoBilling';
+import { createSubscription, friendlyChargeError, cancelPreapproval, getPreapproval } from '@/lib/mercadopagoBilling';
 import { releasePreapproval, releaseLogLine } from '@/lib/preapprovalRelease';
 import crypto from 'crypto';
 import { trialExpiresAt, firstChargeDate } from '@/lib/trial';
@@ -86,6 +86,29 @@ async function thanksAfterSave(i: {
   }
 }
 
+// La tarjeta de la suscripción la maneja Mercado Pago y no siempre queda en la lista de tarjetas del cliente. Con un
+// segundo token de la misma tarjeta (saveCardToken) se la guarda también ahí: así, al subir de plan, la diferencia se
+// paga pidiendo solo el código de seguridad. Solo para cobros únicos con CVV: NO se pone en mp_card_id (eso haría que
+// el cron la cobre). Best-effort: si falla, al subir de plan se pide la tarjeta completa.
+async function keepCardForOneOffs(customerId: string, saveCardToken: unknown): Promise<void> {
+  if (typeof saveCardToken !== 'string' || !saveCardToken) return;
+  try {
+    const oldRes = await fetch(`${MP_BASE}/v1/customers/${customerId}/cards`, { headers: mpHeaders() });
+    const old = await oldRes.json().catch(() => []);
+    if (Array.isArray(old)) {
+      await Promise.all(old.map((c: any) =>
+        fetch(`${MP_BASE}/v1/customers/${customerId}/cards/${c.id}`, { method: 'DELETE', headers: mpHeaders() }).catch(() => null)
+      ));
+    }
+    const res = await fetch(`${MP_BASE}/v1/customers/${customerId}/cards`, {
+      method: 'POST', headers: mpHeaders(crypto.randomUUID()), body: JSON.stringify({ token: saveCardToken }),
+    });
+    if (!res.ok) console.error(`save-card — code=KEEP_CARD_FAILED http=${res.status}`);
+  } catch {
+    console.error('save-card — code=KEEP_CARD_ERROR');
+  }
+}
+
 export async function POST(req: Request) {
   try {
     // 1. Autenticación
@@ -97,7 +120,8 @@ export async function POST(req: Request) {
 
     // 2. Body
     // prorateToken: segundo token de la misma tarjeta (con CVV) para pagar la diferencia al volver con un plan más caro
-    const { token, paymentMethodId, email, planId, cardLast4, prorateToken } = await req.json();
+    // saveCardToken: tercer token, para dejar la tarjeta guardada en el cliente de MP (keepCardForOneOffs)
+    const { token, paymentMethodId, email, planId, cardLast4, prorateToken, saveCardToken } = await req.json();
     // Últimos 4 de la tarjeta recién cargada (los manda el formulario, solo para mostrarlos en el panel): 4 dígitos o nada.
     const typedLast4: string = typeof cardLast4 === 'string' && /^\d{4}$/.test(cardLast4) ? cardLast4 : '';
     if (!token || !email) {
@@ -111,7 +135,7 @@ export async function POST(req: Request) {
     const [{ data: restaurant, error: restError }, { data: profile }] = await Promise.all([
       supabase
         .from('restaurants')
-        .select('id, created_at, mp_customer_id, mp_preapproval_id, subscription_status, subscription_plan, trial_ends_at, grace_period_until, owner_email, name')
+        .select('id, created_at, mp_customer_id, mp_preapproval_id, subscription_status, subscription_plan, trial_ends_at, grace_period_until, next_payment_date, owner_email, name')
         .eq('user_id', userId)
         .maybeSingle(),
       supabase
@@ -170,6 +194,7 @@ export async function POST(req: Request) {
       });
 
       if (result.outcome === 'approved') {
+        await keepCardForOneOffs(customerId, saveCardToken);
         // Traer la tarjeta que MP asoció, para mostrarla en el dashboard
         let last4 = '';
         let brand = '';
@@ -236,8 +261,25 @@ export async function POST(req: Request) {
     // navegador, que trae el CVV, y el primer cobro el día que termina la prueba (o el período ya pagado). Desde ahí
     // Mercado Pago cobra solo cada mes, sin pedir el CVV. (Antes se guardaba la tarjeta para que la cobrara nuestro
     // cron, pero un cobro a tarjeta guardada sin CVV Mercado Pago lo puede rechazar: security_code_id.)
+    // CAMBIAR TARJETA con la suscripción al día: la suscripción nueva arranca en el próximo cobro de la actual (nunca
+    // cobra ahora, que sería pagar dos veces el mismo mes).
+    const updatingCard = restaurant.subscription_status === 'active' || restaurant.subscription_status === 'authorized';
     let startDate: string | null;
-    if (resubscribe) {
+    if (updatingCard) {
+      let next: string | null = null;
+      if (restaurant.mp_preapproval_id) {
+        const pre = await getPreapproval(restaurant.mp_preapproval_id);
+        next = pre.ok ? (pre.data?.next_payment_date ?? null) : null;
+      }
+      startDate = next ?? restaurant.next_payment_date ?? null;
+      if (!startDate || new Date(startDate).getTime() <= Date.now() + 60_000) {
+        console.error(`save-card — code=NEXT_CHARGE_UNKNOWN restaurant=${restaurant.id}`);
+        return NextResponse.json(
+          { error: 'No pudimos leer la fecha de tu próximo cobro. Probá de nuevo en unos minutos o escribinos por WhatsApp.' },
+          { status: 409 },
+        );
+      }
+    } else if (resubscribe) {
       startDate = restaurant.grace_period_until;
     } else if (inGrace) {
       // Usuarios migrados en gracia: el primer cobro al vencer la gracia
@@ -269,6 +311,7 @@ export async function POST(req: Request) {
     }
 
     // La suscripción vieja (si cambió la tarjeta durante la prueba) se cancela en MP; si MP no confirma, solo se loguea.
+    await keepCardForOneOffs(customerId, saveCardToken);
     const release = await releasePreapproval(restaurant.mp_preapproval_id, cancelPreapproval);
     if (release.code === 'CANCEL_FAILED') console.error(releaseLogLine('save-card', release, restaurant.id));
 
@@ -285,7 +328,10 @@ export async function POST(req: Request) {
       last_charge_error:    null,
       last_charge_error_at: null,
     };
-    if (resubscribe || !startsLater) {
+    if (updatingCard) {
+      // Sigue activa; solo cambia la tarjeta (y la suscripción que la cobra)
+      updatePayload.next_payment_date = startDate;
+    } else if (resubscribe || !startsLater) {
       // Vuelve a estar activa: el próximo cobro es el de la suscripción
       updatePayload.subscription_status = 'active';
       updatePayload.next_payment_date = startsLater ? startDate : null;
