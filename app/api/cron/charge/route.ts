@@ -6,7 +6,6 @@ import { nextMonthlyChargeDate } from '@/lib/billingDate';
 import { paymentGraceUntil } from '@/lib/paymentGrace';
 import { rowFromCronCharge, saveBillingPayment } from '@/lib/billingPayments';
 import { getPlanAmount } from '@/lib/plans';
-import { retryPendingProrates } from '@/lib/planChange';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -150,15 +149,6 @@ export async function GET(request: Request) {
     }
   }
 
-  // 3c. Diferencias de cambio de plan que quedaron pendientes por un error nuestro (lib/planChange.ts).
-  // Nunca cobra dos veces: antes de cada intento busca en MP si ese cobro ya salió.
-  let prorate = { retried: 0, charged: 0, failed: 0, gaveUp: 0 };
-  try {
-    prorate = await retryPendingProrates(supabase);
-  } catch (e: any) {
-    console.error('[cron/charge] code=PRORATE_RETRY_ERROR', e?.message);
-  }
-
   // 4. Resumen
   const summary = {
     success:   true,
@@ -167,7 +157,6 @@ export async function GET(request: Request) {
     failed,
     skipped,
     sinFecha,
-    prorate,
   };
   console.log('[cron/charge] Resumen:', summary);
   return NextResponse.json(summary);

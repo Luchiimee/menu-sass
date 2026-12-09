@@ -121,7 +121,7 @@ export function selectCardCheck(rows: LifecycleRestaurant[], now: Date, adminEma
   return rows.filter((r) => {
     if (!passesCommon(r, now, adminEmails)) return false;
     if (r.subscription_status !== 'trialing') return false;
-    if (!hasValue(r.mp_card_id)) return false;
+    if (!hasValue(r.mp_card_id) && !hasValue(r.mp_preapproval_id)) return false;
     if (hasValue(r.first_paid_at)) return false; // ya cobró alguna vez: no es un primer cobro
     const d = daysUntilFirstCharge(r, now);
     return d !== null && d >= CARD_CHECK_MIN_DAYS_BEFORE && d <= CARD_CHECK_MAX_DAYS_BEFORE;

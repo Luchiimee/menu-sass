@@ -58,6 +58,8 @@ export async function GET() {
     const c = cards[0];
     return NextResponse.json({
       card: {
+        // id de la tarjeta en Mercado Pago: con él el navegador arma un token pidiendo solo el código de seguridad
+        id: c.id ? String(c.id) : null,
         brand: c.payment_method_id ?? 'card',
         last4: c.last_four_digits ?? '????',
         expMonth: c.expiration_month ?? 0,

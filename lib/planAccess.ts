@@ -24,7 +24,7 @@ export type PlanAccessResult =
 export async function requirePlan(userId: string, allowedPlans: PlanId[]): Promise<PlanAccessResult> {
   const { data: rest, error } = await getSupabaseAdmin()
     .from('restaurants')
-    .select('id, subscription_plan, subscription_status, created_at, grace_period_until, payment_grace_until, owner_email, mp_card_id, trial_ends_at')
+    .select('id, subscription_plan, subscription_status, created_at, grace_period_until, payment_grace_until, owner_email, mp_card_id, mp_preapproval_id, trial_ends_at')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -53,7 +53,7 @@ export async function requirePlan(userId: string, allowedPlans: PlanId[]): Promi
       const { data: prof } = await getSupabaseAdmin().from('profiles').select('created_at').eq('id', userId).maybeSingle();
       baseDate = trialBaseDate(prof?.created_at, rest.created_at);
     }
-    if (isTrialBlocking({ status, createdAt: baseDate, mpCardId: rest.mp_card_id, trialEndsAt: rest.trial_ends_at, now: new Date() })) {
+    if (isTrialBlocking({ status, createdAt: baseDate, mpCardId: rest.mp_card_id || rest.mp_preapproval_id, trialEndsAt: rest.trial_ends_at, now: new Date() })) {
       return { ok: false, status: 403, reason: 'trial_expired' };
     }
   }

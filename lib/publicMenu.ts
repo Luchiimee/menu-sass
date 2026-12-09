@@ -107,6 +107,7 @@ export const SUSPENSION_COLUMNS = [
   'subscription_status',
   'created_at',
   'mp_card_id',
+  'mp_preapproval_id',
   'trial_ends_at',
   'grace_period_until',
   'payment_grace_until', // gracia por cobro fallido (lib/paymentGrace); solo para decidir la suspensión
@@ -159,6 +160,7 @@ export type SuspensionRow = {
   // Fecha base de la prueba ya resuelta (lib/trialBase: la más antigua entre perfil y local); manda sobre created_at
   trial_base_at?: string | Date | null;
   mp_card_id?: string | null;
+  mp_preapproval_id?: string | null;
   trial_ends_at?: string | Date | null;
   grace_period_until?: string | Date | null;
   payment_grace_until?: string | Date | null;
@@ -181,7 +183,7 @@ export function computeMenuSuspension(
   const trialExpired = isTrialBlocking({
     status: r.subscription_status,
     createdAt: r.trial_base_at ?? r.created_at,
-    mpCardId: r.mp_card_id,
+    mpCardId: r.mp_card_id || r.mp_preapproval_id,
     trialEndsAt: r.trial_ends_at,
     now,
   });

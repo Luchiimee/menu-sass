@@ -19,6 +19,8 @@ interface PaymentFormProps {
   subtitle?: string;
   // Volver a suscribirse tras cancelar (con días pagos): cambia título y botón.
   resubscribe?: boolean;
+  // Volver con un plan más caro: además se arma un segundo token (misma tarjeta, con CVV) para pagar la diferencia.
+  prorateToken?: boolean;
   onSuccess: () => void;
   onChargeFailed?: () => void;
   onClose: () => void;
@@ -39,6 +41,7 @@ export default function PaymentForm({
   chargesNow = false,
   subtitle,
   resubscribe = false,
+  prorateToken: wantsProrateToken = false,
   onSuccess,
   onChargeFailed,
   onClose,
@@ -92,9 +95,18 @@ export default function PaymentForm({
         identificationNumber: docNumber,
       });
 
+      // Segundo token de la misma tarjeta para el cobro único de la diferencia (cada token sirve una sola vez)
+      let prorateTokenId: string | undefined;
+      if (wantsProrateToken) {
+        try {
+          const t2 = await mpRef.current.fields.createCardToken({ cardholderName, identificationType: 'DNI', identificationNumber: docNumber });
+          prorateTokenId = t2?.id;
+        } catch { /* sin segundo token: el servidor lo informa */ }
+      }
+
       const endpoint = '/api/subscriptions/save-card';
       const body = {
-        token: token.id, email: userEmail, planId: plan,
+        token: token.id, email: userEmail, planId: plan, prorateToken: prorateTokenId,
         // Solo para mostrar la tarjeta en el panel (el servidor lo valida: 4 dígitos o se ignora)
         cardLast4: typeof token?.last_four_digits === 'string' ? token.last_four_digits : undefined,
       };

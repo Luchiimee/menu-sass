@@ -130,7 +130,8 @@ setUserEmail(session.user.email?.toLowerCase() ?? '');
   const isTrialExpired = !hasActivePayment && isTrialBlocking({
     status: restaurant.status,
     createdAt: restaurant.trial_base_at,
-    mpCardId: restaurant.mp_card_id,
+    // Cobro programado: tarjeta para el cron (modelo viejo) o suscripción de MP con el primer cobro al terminar la prueba
+    mpCardId: restaurant.mp_card_id || restaurant.mp_preapproval_id,
     trialEndsAt: restaurant.trial_ends_at,
     now: trialNow,
   });

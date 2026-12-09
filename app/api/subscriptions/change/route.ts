@@ -1,6 +1,6 @@
 // Cambio de plan con suscripción paga (MP, tarjeta + cron, o re-suscripción con días pagos).
 // GET  ?plan=go  → vista previa: cuánto se cobra hoy y cuánto/cuándo el próximo cobro (no cambia nada).
-// POST {plan}    → cobra la diferencia si corresponde y cambia el plan. Reglas: lib/planProration.ts y lib/planChange.ts.
+// POST {plan, cardToken?} → cobra la diferencia si corresponde (con el CVV que viene en cardToken) y cambia el plan. Reglas: lib/planProration.ts y lib/planChange.ts.
 // Sin suscripción paga (prueba, sin plan) el cambio va por /api/subscriptions/choose-plan.
 
 import { NextResponse } from 'next/server';
@@ -55,14 +55,15 @@ export async function POST(req: Request) {
     const sessionUser = await getSessionUser();
     if (!sessionUser) return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
 
-    const { plan } = await req.json().catch(() => ({}));
+    // cardToken: token de la tarjeta armado en el navegador con el código de seguridad (solo si hay diferencia a pagar)
+    const { plan, cardToken } = await req.json().catch(() => ({}));
     if (!isPlanId(plan)) return NextResponse.json({ error: 'Datos inválidos' }, { status: 400 });
 
     const restaurant = await loadRestaurant(sessionUser.id, sessionUser.email ?? undefined);
     if (!restaurant) return NextResponse.json({ error: 'Restaurante no encontrado' }, { status: 404 });
     if ((restaurant as any).subscription_plan === plan) return NextResponse.json({ error: 'Ya tenés ese plan' }, { status: 400 });
 
-    const result = await applyPlanChange(supabase, restaurant, plan);
+    const result = await applyPlanChange(supabase, restaurant, plan, { cardToken: typeof cardToken === 'string' ? cardToken : null });
     if (!result.ok) {
       return NextResponse.json({ error: result.message, code: result.code, message: result.message }, { status: result.status });
     }

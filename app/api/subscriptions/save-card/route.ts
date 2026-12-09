@@ -96,7 +96,8 @@ export async function POST(req: Request) {
     const userId = sessionUser.id;
 
     // 2. Body
-    const { token, paymentMethodId, email, planId, cardLast4 } = await req.json();
+    // prorateToken: segundo token de la misma tarjeta (con CVV) para pagar la diferencia al volver con un plan más caro
+    const { token, paymentMethodId, email, planId, cardLast4, prorateToken } = await req.json();
     // Últimos 4 de la tarjeta recién cargada (los manda el formulario, solo para mostrarlos en el panel): 4 dígitos o nada.
     const typedLast4: string = typeof cardLast4 === 'string' && /^\d{4}$/.test(cardLast4) ? cardLast4 : '';
     if (!token || !email) {
@@ -141,8 +142,8 @@ export async function POST(req: Request) {
     );
 
     // 4.a VOLVER A SUSCRIBIRSE con días pagos: canceló pero su período sigue vigente (gracia futura). No se cobra
-    // ahora (ya pagó hasta esa fecha): se guarda la tarjeta y el cron cobra al vencer la gracia (cron/charge ya cobra
-    // cancelled + gracia vencida + mp_card_id). Si elige un plan más caro, la diferencia va por lib/planChange.
+    // ahora (ya pagó hasta esa fecha): se crea la suscripción de MP con el primer cobro al vencer la gracia (paso 5).
+    // Si elige un plan más caro, la diferencia va por lib/planChange con el segundo token (prorateToken).
     const resubscribe = restaurant.subscription_status === 'cancelled' && inGrace;
 
     // 4.b REACTIVACIÓN: si estaba pausada/cancelada, autorizamos la suscripción
@@ -231,141 +232,115 @@ export async function POST(req: Request) {
       });
     }
 
-    // 5. Borrar tarjetas anteriores del customer
-    const existingCardsRes = await fetch(
-      `${MP_BASE}/v1/customers/${customerId}/cards`,
-      { headers: mpHeaders() }
-    );
-    const existingCards = await existingCardsRes.json();
-
-    if (!existingCardsRes.ok) {
-      console.error('save-card — error listando tarjetas existentes:', JSON.stringify(existingCards, null, 2));
-    } else if (Array.isArray(existingCards) && existingCards.length > 0) {
-      await Promise.all(
-        existingCards.map(async (c: any) => {
-          const delRes = await fetch(`${MP_BASE}/v1/customers/${customerId}/cards/${c.id}`, {
-            method: 'DELETE',
-            headers: mpHeaders(),
-          });
-          if (!delRes.ok) {
-            const delBody = await delRes.json().catch(() => null);
-            console.error(`save-card — error borrando tarjeta vieja ${c.id}:`, JSON.stringify(delBody, null, 2));
-          }
-        })
-      );
-    }
-
-    // 6. Guardar nueva tarjeta
-    const cardRes = await fetch(`${MP_BASE}/v1/customers/${customerId}/cards`, {
-      method: 'POST',
-      headers: mpHeaders(crypto.randomUUID()),
-      body: JSON.stringify({ token }),
-    });
-    const card = await cardRes.json();
-
-    if (!cardRes.ok) {
-      console.error('MP saveCard ERROR:', JSON.stringify(card, null, 2));
-      return NextResponse.json(
-        { error: card.message || 'Error al guardar la tarjeta en Mercado Pago' },
-        { status: 502 }
-      );
-    }
-
-    const cardId: string = card.id;
-    const cardLastFour: string = card.last_four_digits ?? '';
-    // El brand real viene anidado en payment_method.id (ej: "visa", "master") — no en payment_method_id
-    const cardBrand: string = card.payment_method?.id ?? paymentMethodId ?? '';
-
-    // 7. Calcular trial_ends_at
-    let trialEndsAt: string | null = null;
-
-    if (inGrace) {
-      // Usuarios migrados en gracia: el cron cobra en grace_period_until
-      trialEndsAt = restaurant.grace_period_until;
-    } else if (restaurant.trial_ends_at) {
-      // Ya tiene trial_ends_at → mantenerla sin tocarla
-      trialEndsAt = restaurant.trial_ends_at;
-    } else {
-      // Sin trial_ends_at → la fecha de fin de la prueba (lib/trial: 00:00 hora Argentina del día 15 desde la base)
-      trialEndsAt = trialExpiresAt(trialBase)?.toISOString() ?? null;
-    }
-
-    // 7.b Preapproval viejo: se cancela en MP y recién ahí se borra el id. Si MP no
-    // confirma, se conserva la referencia y el guardado de la tarjeta sigue igual.
-    const release = await releasePreapproval(restaurant.mp_preapproval_id, cancelPreapproval);
-    if (release.code === 'CANCEL_FAILED') {
-      console.error(releaseLogLine('save-card', release, restaurant.id));
-    }
-
-    // 8. UPDATE restaurants
-    const updatePayload: Record<string, any> = {
-      mp_customer_id:  customerId,
-      mp_card_id:      cardId,
-      card_last_four:  cardLastFour,
-      card_brand:      cardBrand,
-    };
-    if (release.clearId) updatePayload.mp_preapproval_id = null;
-
-    // Re-suscripción: el plan nuevo (si cambia) lo aplica lib/planChange después de guardar la tarjeta, porque
-    // puede llevar el cobro de la diferencia. Sin cambio de plan, nada más que la tarjeta.
-    const resubNewPlan = resubscribe && isPlanId(planId) && planId !== restaurant.subscription_plan ? planId : null;
-    if (planId && !resubscribe) updatePayload.subscription_plan = planId;
-    if (trialEndsAt) updatePayload.trial_ends_at = trialEndsAt;
+    // 5. PRUEBA o VOLVER A SUSCRIBIRSE: se crea la SUSCRIPCIÓN de Mercado Pago (débito automático) con el token del
+    // navegador, que trae el CVV, y el primer cobro el día que termina la prueba (o el período ya pagado). Desde ahí
+    // Mercado Pago cobra solo cada mes, sin pedir el CVV. (Antes se guardaba la tarjeta para que la cobrara nuestro
+    // cron, pero un cobro a tarjeta guardada sin CVV Mercado Pago lo puede rechazar: security_code_id.)
+    let startDate: string | null;
     if (resubscribe) {
-      updatePayload.last_charge_error = null;
-      updatePayload.last_charge_error_at = null;
+      startDate = restaurant.grace_period_until;
+    } else if (inGrace) {
+      // Usuarios migrados en gracia: el primer cobro al vencer la gracia
+      startDate = restaurant.grace_period_until;
+    } else {
+      // Fin de la prueba (lib/trial: 00:00 hora Argentina del día 15 desde la base); si ya estaba guardado, se respeta
+      startDate = restaurant.trial_ends_at ?? trialExpiresAt(trialBase)?.toISOString() ?? null;
+    }
+    const startsLater = !!startDate && new Date(startDate).getTime() > Date.now() + 60_000;
+
+    // Plan elegido. Al volver a suscribirse, la suscripción se crea con el plan que ya tenía pagado y, si eligió otro,
+    // el cambio (con la diferencia de los días que quedan) lo hace lib/planChange en el paso 6.
+    const chosenPlan = isPlanId(planId) ? planId : restaurant.subscription_plan;
+    const effectivePlan = resubscribe ? restaurant.subscription_plan : chosenPlan;
+    const sub = await createSubscription({
+      cardTokenId: token,
+      plan:        effectivePlan,
+      payerEmail:  email,
+      userId,
+      startDate:   startsLater ? startDate : null,
+    });
+
+    if (sub.outcome !== 'approved') {
+      console.error(`save-card — suscripción ${sub.outcome}:`, sub.detail);
+      return NextResponse.json(
+        { error: sub.outcome === 'rejected' ? friendlyChargeError(sub.detail) : 'Hubo un problema al procesar la tarjeta. Volvé a intentar en unos minutos.' },
+        { status: sub.outcome === 'rejected' ? 402 : 502 },
+      );
     }
 
-    const { error: updateError } = await supabase
-      .from('restaurants')
-      .update(updatePayload)
-      .eq('user_id', userId);
+    // La suscripción vieja (si cambió la tarjeta durante la prueba) se cancela en MP; si MP no confirma, solo se loguea.
+    const release = await releasePreapproval(restaurant.mp_preapproval_id, cancelPreapproval);
+    if (release.code === 'CANCEL_FAILED') console.error(releaseLogLine('save-card', release, restaurant.id));
 
+    const cardLastFour = typedLast4;
+    const cardBrand = paymentMethodId ?? '';
+    const updatePayload: Record<string, any> = {
+      mp_preapproval_id: sub.preapprovalId,
+      mp_customer_id:    customerId,
+      // Ya no se cobra con la tarjeta guardada: la cobra la suscripción de MP
+      mp_card_id:        null,
+      card_last_four:    cardLastFour,
+      card_brand:        cardBrand,
+      subscription_plan: effectivePlan,
+      last_charge_error:    null,
+      last_charge_error_at: null,
+    };
+    if (resubscribe || !startsLater) {
+      // Vuelve a estar activa: el próximo cobro es el de la suscripción
+      updatePayload.subscription_status = 'active';
+      updatePayload.next_payment_date = startsLater ? startDate : null;
+      updatePayload.payment_grace_until = null;
+      // Ya no es una cuenta cancelada con días pagos: la fecha pasa a ser el próximo cobro (next_payment_date)
+      if (resubscribe) updatePayload.grace_period_until = null;
+    } else {
+      updatePayload.trial_ends_at = startDate;
+    }
+
+    const { error: updateError } = await supabase.from('restaurants').update(updatePayload).eq('user_id', userId);
     if (updateError) {
       console.error('Supabase UPDATE error (save-card):', updateError);
-      return NextResponse.json(
-        { error: 'Error al guardar datos en la base de datos' },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: 'Error al guardar datos en la base de datos' }, { status: 500 });
     }
 
-    // 8.a Re-suscripción a otro plan: cobro de la diferencia si sube (reglas de lib/planProration). Si la tarjeta
-    // rechaza ese cobro, se deshace todo: no queda re-suscripto y ve el motivo.
-    if (resubscribe) {
-      let planResult: any = null;
-      if (resubNewPlan) {
-        const { data: fresh } = await supabase.from('restaurants').select(PLAN_CHANGE_SELECT).eq('user_id', userId).maybeSingle();
-        planResult = await applyPlanChange(supabase, { ...fresh, owner_email: (fresh as any)?.owner_email || email }, resubNewPlan);
-        if (!planResult.ok) {
-          await supabase.from('restaurants').update({ mp_card_id: null, card_last_four: null, card_brand: null }).eq('user_id', userId);
-          await fetch(`${MP_BASE}/v1/customers/${customerId}/cards/${cardId}`, { method: 'DELETE', headers: mpHeaders() }).catch(() => null);
-          return NextResponse.json({ error: planResult.message, code: planResult.code }, { status: planResult.status });
-        }
+    // 6. Volver a suscribirse a un plan más caro: diferencia por los días que quedan del período ya pagado.
+    if (resubscribe && chosenPlan !== restaurant.subscription_plan) {
+      const { data: fresh } = await supabase.from('restaurants').select(PLAN_CHANGE_SELECT).eq('user_id', userId).maybeSingle();
+      const base = { ...(fresh as any), owner_email: (fresh as any)?.owner_email || email };
+      const planResult = await applyPlanChange(supabase, base, chosenPlan, { cardToken: typeof prorateToken === 'string' ? prorateToken : null });
+      if (!planResult.ok) {
+        // Rechazo de la tarjeta (o falta el código): se deshace todo y no queda re-suscripto.
+        await cancelPreapproval(sub.preapprovalId).catch(() => null);
+        await supabase.from('restaurants').update({
+          subscription_status: restaurant.subscription_status, subscription_plan: restaurant.subscription_plan,
+          mp_preapproval_id: null, card_last_four: null, card_brand: null, next_payment_date: null,
+          grace_period_until: restaurant.grace_period_until,
+        }).eq('user_id', userId);
+        return NextResponse.json({ error: planResult.message, code: planResult.code }, { status: planResult.status });
       }
       return NextResponse.json({
-        success: true,
-        resubscribed: true,
-        card_last_four: cardLastFour,
-        card_brand: cardBrand,
-        plan: resubNewPlan ?? restaurant.subscription_plan,
-        firstChargeDate: restaurant.grace_period_until,
-        amountToday: planResult?.amountToday ?? 0,
+        success: true, resubscribed: true, card_last_four: cardLastFour, card_brand: cardBrand,
+        plan: chosenPlan, firstChargeDate: startDate,
+        amountToday: planResult.amountToday,
         // ojo: no usar 'charged' (el formulario lo lee como cobro de reactivación fallido)
-        prorateCharged: planResult?.charged ?? false,
-        pending: planResult?.pending ?? false,
+        prorateCharged: planResult.charged, pending: planResult.pending,
       });
     }
 
-    // 8.b Gracias: tarjeta guardada sin cobro. No cambia la respuesta ni lo guardado.
+    if (resubscribe) {
+      return NextResponse.json({
+        success: true, resubscribed: true, card_last_four: cardLastFour, card_brand: cardBrand,
+        plan: effectivePlan, firstChargeDate: startDate, amountToday: 0, prorateCharged: false, pending: false,
+      });
+    }
+
+    // 7. Gracias: tarjeta cargada en la prueba. No cambia la respuesta ni lo guardado.
     await thanksAfterSave({
       restaurantId: restaurant.id, ownerEmail: restaurant.owner_email, name: restaurant.name,
       reactivated: false, statusBefore: restaurant.subscription_status,
-      createdAt: trialBase, trialEndsAt,
-      plan: planId || restaurant.subscription_plan, cardBrand, cardLast4: cardLastFour,
+      createdAt: trialBase, trialEndsAt: startDate,
+      plan: effectivePlan, cardBrand, cardLast4: cardLastFour,
     });
 
-    // 9. Éxito guardando la tarjeta (usuario que NO estaba pausado/cancelado:
-    // la reactivación con cobro ya se resolvió arriba en el paso 4.b).
     return NextResponse.json({ success: true, card_last_four: cardLastFour, card_brand: cardBrand });
   } catch (err: any) {
     console.error('SERVER ERROR (save-card):', err);

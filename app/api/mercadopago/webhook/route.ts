@@ -162,6 +162,13 @@ export async function POST(request: Request) {
             console.error('[billing-payments] code=WEBHOOK_RECORD_FAILED');
         }
 
+        // Diferencia por cambio de plan (lib/planChange): es un cobro único aparte de la suscripción. Solo se anota en
+        // el historial (arriba); no cambia el estado ni corre la fecha del próximo cobro, y un rechazo no pausa la cuenta.
+        if (String(payment.external_reference ?? '').startsWith('prorate-')) {
+            console.log(`ℹ️ Pago ${paymentId}: diferencia de cambio de plan (${payment.status}) — sin cambio de estado`);
+            return NextResponse.json({ received: true });
+        }
+
         if (payment.status === 'approved') {
             // Mismo día del mes siguiente (no +30 días), a partir de la fecha de cobro guardada (si hay)
             const { data: current } = await supabase

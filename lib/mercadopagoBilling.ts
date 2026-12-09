@@ -39,8 +39,8 @@ export async function chargeSubscription({
 }
 
 interface ChargeAmountParams {
-  customerId: string;
-  cardId: string;
+  customerId: string | null;
+  cardId: string | null;
   cardBrand: string | null;
   amount: number;
   payerEmail: string;
@@ -49,6 +49,8 @@ interface ChargeAmountParams {
   idempotencyKey?: string;
   // Se guarda en el pago: permite buscar después si ese cobro ya salió (prorrateos).
   externalReference?: string;
+  // Token ya armado en el navegador (con CVV). Si viene, no se arma uno desde la tarjeta guardada.
+  cardToken?: string;
 }
 
 // Cobra un monto cualquiera sobre una tarjeta guardada (prorrateos de cambio de plan).
@@ -61,10 +63,11 @@ export async function chargeAmount({
   description,
   idempotencyKey,
   externalReference,
+  cardToken: providedToken,
 }: ChargeAmountParams): Promise<ChargeResult> {
-  // 1. Crear card token desde la tarjeta guardada
-  let cardToken: any;
-  try {
+  // 1. Token: el que armó el navegador (con CVV) o uno nuevo desde la tarjeta guardada (sin CVV: MP puede rechazarlo)
+  let cardToken: any = providedToken ? { id: providedToken } : null;
+  if (!cardToken) try {
     const tokenRes = await fetch(`${MP_BASE}/v1/card_tokens`, {
       method: 'POST',
       headers: mpHeaders(crypto.randomUUID()),
@@ -89,7 +92,7 @@ export async function chargeAmount({
   // Si viene vacío/nulo, lo tomamos del token (o de la tarjeta) para no mandar
   // un payment_method_id inválido que haría rechazar el pago.
   let paymentMethodId: string = cardBrand || cardToken.payment_method_id || '';
-  if (!paymentMethodId) {
+  if (!paymentMethodId && customerId && cardId) {
     try {
       const cardRes = await fetch(`${MP_BASE}/v1/customers/${customerId}/cards/${cardId}`, {
         headers: mpHeaders(),
@@ -108,11 +111,7 @@ export async function chargeAmount({
       token:              cardToken.id,
       description,
       installments:       1,
-      payer: {
-        email: payerEmail,
-        type:  'customer',
-        id:    customerId,
-      },
+      payer: customerId ? { email: payerEmail, type: 'customer', id: customerId } : { email: payerEmail },
     };
     // Solo enviamos payment_method_id si lo pudimos resolver (si no, MP lo infiere del token)
     if (paymentMethodId) paymentBody.payment_method_id = paymentMethodId;
@@ -195,6 +194,8 @@ interface CreateSubscriptionParams {
   plan: string | null;
   payerEmail: string;
   userId: string;
+  // Primer cobro en una fecha futura (fin de la prueba o del período ya pagado). Sin ella, MP cobra ahora.
+  startDate?: string | null;
 }
 
 // Crea una SUSCRIPCIÓN (preapproval) autorizada usando el token de tarjeta que
@@ -207,8 +208,11 @@ export async function createSubscription({
   plan,
   payerEmail,
   userId,
+  startDate,
 }: CreateSubscriptionParams): Promise<SubscriptionResult> {
   try {
+    const start = startDate ? new Date(startDate) : null;
+    const futureStart = start && !Number.isNaN(start.getTime()) && start.getTime() > Date.now() + 60_000 ? start.toISOString() : null;
     const res = await fetch(`${MP_BASE}/preapproval`, {
       method: 'POST',
       headers: mpHeaders(crypto.randomUUID()),
@@ -224,12 +228,13 @@ export async function createSubscription({
           frequency_type: 'months',
           transaction_amount: getPlanAmount(plan),
           currency_id: 'ARS',
+          ...(futureStart ? { start_date: futureStart } : {}),
         },
       }),
     });
     const data = await res.json();
 
-    // status 'authorized' = tarjeta autorizada y primer cobro OK
+    // status 'authorized' = tarjeta autorizada (y, sin start_date futura, primer cobro OK)
     if (res.ok && data.status === 'authorized') {
       return { outcome: 'approved', preapprovalId: data.id };
     }

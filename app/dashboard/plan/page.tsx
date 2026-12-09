@@ -15,6 +15,7 @@ import { whatsappLink } from "@/lib/email/contact";
 import { PLAN_PRICES, PLAN_ORIGINAL_PRICES, formatARS } from "@/lib/plans";
 import { pickShownCard, cardBrandName } from "@/lib/cardDisplay";
 import { quotePlanChange } from "@/lib/planProration";
+import CardTokenInput, { type CardTokenInputHandle } from "@/components/CardTokenInput";
 
 type Restaurant = {
   id: string | null;
@@ -34,6 +35,9 @@ type Restaurant = {
   mp_customer_id?: string | null;
   // Tarjeta guardada para el cobro por cron (sin suscripción de MP)
   mp_card_id?: string | null;
+  // Diferencia de un cambio de plan que no se pudo cobrar (lib/planChange); el cliente la paga desde acá con su CVV
+  pending_prorate_amount?: number | string | null;
+  pending_prorate_plan?: string | null;
   // Motivo del último cobro rechazado por el cron (status_detail de MP); lo escribe el servidor
   last_charge_error?: string | null;
 };
@@ -140,7 +144,11 @@ function PlanContent() {
   const [realNextCharge, setRealNextCharge] = useState<Date | null>(null);
   // true cuando ya se consultó la fecha real (llegue o no): hasta entonces no se muestra la calculada, que puede estar corrida
   const [nextChargeChecked, setNextChargeChecked] = useState(false);
-  const [linkedCard, setLinkedCard] = useState<{ brand: string; last4: string; expMonth: number; expYear: number } | null>(null);
+  const [linkedCard, setLinkedCard] = useState<{ id?: string | null; brand: string; last4: string; expMonth: number; expYear: number } | null>(null);
+  // Código de seguridad para los cobros únicos (diferencia al subir de plan / diferencia pendiente)
+  const changeCardRef = useRef<CardTokenInputHandle>(null);
+  const settleCardRef = useRef<CardTokenInputHandle>(null);
+  const [settling, setSettling] = useState(false);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const paymentFormRef = useRef<HTMLDivElement>(null);
   const searchParams = useSearchParams();
@@ -287,19 +295,19 @@ function PlanContent() {
   const hasBillingSub = () => {
     const st = restaurant.subscription_status;
     const graceFuture = !!restaurant.grace_period_until && new Date(restaurant.grace_period_until) > new Date();
-    return (!!restaurant.mp_preapproval_id && (st === 'active' || st === 'authorized'))
+    return (!!restaurant.mp_preapproval_id && (st === 'active' || st === 'authorized' || st === 'trialing'))
       || (!!restaurant.mp_card_id && st === 'active')
       || (!!restaurant.mp_card_id && st === 'cancelled' && graceFuture);
   };
 
-  const executePlanChange = async (planId: string) => {
+  const executePlanChange = async (planId: string, cardToken?: string) => {
     setProcessingPlan(planId);
     try {
       if (hasBillingSub()) {
         const res = await fetch('/api/subscriptions/change', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan: planId }),
+          body: JSON.stringify({ plan: planId, cardToken }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -591,6 +599,16 @@ function PlanContent() {
                 </p>
                 <p className="text-2xl font-black text-gray-900">{formatARS(estimatedProrate.newPrice)}<span className="text-sm text-gray-400 font-bold"> /mes</span></p>
               </div>
+              {estimatedProrate.amount > 0 && (
+                <div className="p-4 border border-gray-100 rounded-2xl">
+                  <CardTokenInput
+                    ref={changeCardRef}
+                    savedCardId={linkedCard?.id ?? null}
+                    savedCardLabel={linkedCard ? `${cardBrandName(linkedCard.brand)} ···· ${linkedCard.last4}` : null}
+                  />
+                  <p className="text-[10px] text-gray-400 font-semibold mt-2">Mercado Pago pide el código de seguridad en cada pago único. No se guarda.</p>
+                </div>
+              )}
               <p className="text-[10px] text-gray-400 font-bold">El plan nuevo se activa en el momento.</p>
             </div>
             <div className="flex gap-3">
@@ -601,7 +619,15 @@ function PlanContent() {
                 Cancelar
               </button>
               <button
-                onClick={() => { setShowProrateConfirm(false); executePlanChange(pendingPlanChange); }}
+                onClick={async () => {
+                  let token: string | undefined;
+                  if (estimatedProrate.amount > 0) {
+                    try { token = await changeCardRef.current?.getToken(); }
+                    catch (e: any) { toast.error(e?.message || 'Revisá el código de seguridad'); return; }
+                  }
+                  setShowProrateConfirm(false);
+                  executePlanChange(pendingPlanChange, token);
+                }}
                 className="flex-1 py-3 bg-black text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-gray-900"
               >
                 Confirmar
@@ -703,6 +729,41 @@ function PlanContent() {
                     {isActive && !inGracePeriod && <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wide mt-1">Próximo cobro: <span className="text-gray-900">{getChargeDate()}</span></p>}
                   </div>
 
+                  {Number(restaurant.pending_prorate_amount) > 0 && (
+                    <div className="p-4 bg-alert/10 rounded-2xl border border-alert/10 space-y-3">
+                      <p className="text-[10px] text-alert font-black uppercase leading-relaxed">
+                        Tenés una diferencia pendiente de {formatARS(Number(restaurant.pending_prorate_amount))} por el cambio a {String(restaurant.pending_prorate_plan ?? '').toUpperCase()}.
+                      </p>
+                      <CardTokenInput
+                        ref={settleCardRef}
+                        savedCardId={linkedCard?.id ?? null}
+                        savedCardLabel={linkedCard ? `${cardBrandName(linkedCard.brand)} ···· ${linkedCard.last4}` : null}
+                      />
+                      <button
+                        disabled={settling}
+                        onClick={async () => {
+                          setSettling(true);
+                          try {
+                            const cardToken = await settleCardRef.current?.getToken();
+                            const res = await fetch('/api/subscriptions/settle-prorate', {
+                              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cardToken }),
+                            });
+                            const data = await res.json().catch(() => ({}));
+                            if (!res.ok) throw new Error(data.error || 'No se pudo pagar la diferencia');
+                            toast.success(`Listo, se pagó la diferencia de ${formatARS(data.amount)}.`);
+                            await refreshRestaurantData();
+                          } catch (e: any) {
+                            toast.error(e?.message || 'No se pudo pagar la diferencia', { duration: 8000 });
+                          } finally {
+                            setSettling(false);
+                          }
+                        }}
+                        className="w-full py-2.5 text-[9px] font-black uppercase italic tracking-tighter rounded-xl bg-black text-white flex items-center justify-center gap-2 disabled:opacity-50"
+                      >
+                        {settling ? <Loader2 size={12} className="animate-spin" /> : 'Pagar diferencia'}
+                      </button>
+                    </div>
+                  )}
                   {resubscribed && (
                     <div className="p-4 bg-[#F0FAF6] rounded-2xl border border-[#E8F7F1]">
                       <p className="text-[10px] text-[#17A06D] font-black uppercase leading-relaxed">
@@ -842,7 +903,12 @@ function PlanContent() {
                       Plan Activo ✓
                     </div>
                   )}
-                  {isCurrent && needsPayment && !inGracePeriod && (
+                  {isCurrent && isTrialing && (!!restaurant.mp_preapproval_id || !!restaurant.mp_card_id) && (
+                    <div className="w-full py-3 bg-[#F0FAF6] text-fresco rounded-xl text-[9px] font-black uppercase tracking-widest text-center border border-[#E8F7F1] px-2 leading-relaxed">
+                      Pago configurado ✓ · Primer cobro el {getChargeDate()}
+                    </div>
+                  )}
+                  {isCurrent && needsPayment && !inGracePeriod && !(isTrialing && (!!restaurant.mp_preapproval_id || !!restaurant.mp_card_id)) && (
                     <button onClick={() => handleOpenPaymentForm(plan.id)} className="w-full py-3 bg-black text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-gray-900 transition-colors">
                       Configurar Pago 💳
                     </button>
@@ -924,6 +990,7 @@ function PlanContent() {
               currentCard={paymentMode === 'update-card' ? linkedCard : null}
               chargesNow={isPaused}
               resubscribe={canResubscribe}
+              prorateToken={canResubscribe && resubQuote(paymentPlan).amountToday > 0}
               subtitle={canResubscribe ? (() => {
                 const q = resubQuote(paymentPlan);
                 const monthly = `${formatARS(prices[paymentPlan] ?? 0)}/mes desde el ${graceUntilShort}`;
