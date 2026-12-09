@@ -155,7 +155,7 @@ export default function BioPage({
   if (data?.instagram) socials.push({ key: 'ig', href: formatBioLink(data.instagram), icon: socialIcon('instagram') });
   if (data?.tiktok) socials.push({ key: 'tt', href: formatBioLink(data.tiktok), icon: socialIcon('tiktok') });
   if (data?.facebook) socials.push({ key: 'fb', href: formatBioLink(data.facebook), icon: socialIcon('facebook') });
-  if (data?.phone) socials.push({ key: 'wa', href: formatBioLink(data.phone, 'whatsapp'), icon: socialIcon('whatsapp') });
+  // El teléfono del local NO se agrega solo como ícono: el WhatsApp va como botón si el dueño lo quiere.
   (data?.snappylink_social_links || []).forEach((s: any, i: number) => {
     if (s?.url) socials.push({ key: `x${i}`, href: formatBioLink(s.url, s.type), icon: socialIcon(s.type) });
   });
