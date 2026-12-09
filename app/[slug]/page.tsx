@@ -43,6 +43,8 @@ import HeladeriaGrid from "@/components/templates/HeladeriaGrid";
 import HeladeriaSoft from "@/components/templates/HeladeriaSoft";
 import VisualGrid from "@/components/templates/VisualGrid";
 import BioPage, { bioBackgroundStyle } from "@/components/templates/bio/BioPage";
+import SeasonalTheme from "@/components/SeasonalTheme";
+import { activeSeason } from "@/lib/season";
 import ClassicDelivery from "@/components/templates/ClassicDelivery";
 import MinimalWhite from "@/components/templates/MinimalWhite";
 import Carta from "@/components/templates/Carta";
@@ -2741,15 +2743,24 @@ export default function MenuPage({
 
   const restaurant = state.restaurant;
 
+  // Temática por fecha (Navidad, Año Nuevo, Halloween): en el menú siempre; en SnappyLinks si el dueño lo eligió
+  const season = activeSeason(restaurant);
+
   // Bio
   if (restaurant.page_type === 'bio') {
     if (restaurant.is_bio_active === false) return notFound();
-    return <BioContent restaurant={restaurant} />;
+    return (
+      <>
+        <BioContent restaurant={restaurant} />
+        {season && restaurant.season_bio && <SeasonalTheme theme={season} />}
+      </>
+    );
   }
 
   // Menú normal
   return (
     <CartProvider>
+      {season && <SeasonalTheme theme={season} />}
       <MenuContent
         restaurant={restaurant}
         isOpen={

@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import BioPage, { bioBackgroundStyle } from '../../../components/templates/bio/BioPage';
+import SeasonalTheme from '@/components/SeasonalTheme';
+import { SEASONS, activeSeason, isSeasonTheme, suggestedUntil } from '@/lib/season';
 import { BIO_TEMPLATES, bioTemplateById, paletteToFields, withMenuLinkSynced, isMenuLink } from '@/lib/bioTemplates';
 import { isAdminEmail } from '@/lib/access';
 import { canUseScheduledDelivery, normalizeDeliveryConfig } from '@/lib/scheduledDelivery';
@@ -392,6 +394,8 @@ export default function EditorPage() {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
+  // Temáticas: al cambiar, la vista previa vuelve a mostrar la animación
+  const [seasonReplay, setSeasonReplay] = useState(0);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showBioContent, setShowBioContent] = useState(true);
@@ -1112,6 +1116,56 @@ const confirmReset = () => {
                       )}
                     </div>
                   )}
+
+                  {/* 🎄 TEMÁTICAS POR FECHA */}
+                  <section className="bg-white p-4 rounded-xl border border-gray-100 space-y-3">
+                    <div>
+                      <p className="text-[10px] font-bold text-gray-500 uppercase">Temática por fecha</p>
+                      <p className="text-[11px] text-gray-400">Una animación corta cuando el cliente entra y adornos chicos arriba que no molestan para pedir.</p>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[{ id: null as any, name: 'Ninguna', emoji: '—' }, ...SEASONS].map((t) => {
+                        const selected = (isSeasonTheme(data.season_theme) ? data.season_theme : null) === t.id;
+                        return (
+                          <button
+                            key={t.name}
+                            type="button"
+                            onClick={() => {
+                              setData({ ...data, season_theme: t.id, season_until: t.id ? suggestedUntil(t.id) : null });
+                              setUnsavedChanges(true);
+                              setSeasonReplay((k) => k + 1);
+                            }}
+                            className={`p-3 rounded-xl border-2 text-center transition-all ${selected ? 'border-fresco bg-[#F0FAF6]' : 'border-gray-100 hover:border-gray-300'}`}
+                          >
+                            <div className="text-xl leading-none">{t.emoji}</div>
+                            <div className={`text-[10px] font-black uppercase mt-1 ${selected ? 'text-fresco' : 'text-gray-500'}`}>{t.name}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {isSeasonTheme(data.season_theme) && (
+                      <div className="space-y-3">
+                        <p className="text-[11px] text-gray-500">{SEASONS.find((x) => x.id === data.season_theme)?.desc}</p>
+                        <div className="flex items-center justify-between gap-3">
+                          <label className="text-[11px] font-bold text-gray-600">Se apaga sola el</label>
+                          <input
+                            type="date"
+                            value={data.season_until ? new Date(data.season_until).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }) : ''}
+                            onChange={(e) => { setData({ ...data, season_until: e.target.value ? `${e.target.value}T00:00:00-03:00` : null }); setUnsavedChanges(true); }}
+                            className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold"
+                          />
+                        </div>
+                        {!activeSeason(data) && <p className="text-[11px] font-bold text-alert">La fecha ya pasó: la temática no se está mostrando.</p>}
+                        <label className="flex items-center justify-between gap-3 cursor-pointer">
+                          <span className="text-[11px] font-bold text-gray-600">Mostrarla también en SnappyLinks</span>
+                          <input type="checkbox" checked={!!data.season_bio} onChange={(e) => { setData({ ...data, season_bio: e.target.checked }); setUnsavedChanges(true); }} className="w-5 h-5 accent-fresco" />
+                        </label>
+                        <button type="button" onClick={() => setSeasonReplay((k) => k + 1)} className="w-full py-2 rounded-lg border border-gray-200 text-[10px] font-black uppercase tracking-widest text-gray-600 hover:border-gray-900">
+                          ▶ Ver la animación en la vista previa
+                        </button>
+                      </div>
+                    )}
+                  </section>
 
                   {/* LINK */}
                   <section className="bg-gray-50 p-4 rounded-xl border border-gray-100">
@@ -2319,6 +2373,9 @@ const confirmReset = () => {
               <div className="w-[300px] h-[600px] bg-white rounded-[40px] border-[8px] border-gray-900 shadow-2xl overflow-hidden relative z-10 flex flex-col transform-gpu">
                 {/* 🚀 ACÁ VA TRUE: para que se vea chiquito en la barra lateral */}
                 <PhoneMockup activeTab={activeTab} data={data} products={products} categories={categories} extras={mockExtras} previewTemplateId={null} isMockup={true} />
+                {activeSeason(data) && (activeTab === 'menu' || data.season_bio) && (
+                  <SeasonalTheme key={`${data.season_theme}-${seasonReplay}`} theme={activeSeason(data)!} contained alwaysPlay replayKey={seasonReplay} />
+                )}
               </div>
             </div>
 
