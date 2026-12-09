@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import BioPage, { bioBackgroundStyle } from '../../../components/templates/bio/BioPage';
-import { BIO_TEMPLATES, paletteToFields, withMenuLinkSynced, isMenuLink } from '@/lib/bioTemplates';
+import { BIO_TEMPLATES, bioTemplateById, paletteToFields, withMenuLinkSynced, isMenuLink } from '@/lib/bioTemplates';
 import { isAdminEmail } from '@/lib/access';
 import { canUseScheduledDelivery, normalizeDeliveryConfig } from '@/lib/scheduledDelivery';
 
@@ -1993,6 +1993,22 @@ const confirmReset = () => {
                 })}
             </div>
         </div>
+        {(() => {
+            // Volver a los colores originales del diseño elegido (y sin imagen de fondo)
+            const t = bioTemplateById(data.snappylink_template_id);
+            const f = paletteToFields(t.palette);
+            const changed = !!data.snappylink_bg_img || Object.entries(f).some(([k, v]) => String(data[k] || '').toLowerCase() !== String(v).toLowerCase());
+            if (!changed) return null;
+            return (
+                <button
+                    type="button"
+                    onClick={() => { setData({ ...data, ...f, snappylink_bg_img: '' }); setUnsavedChanges(true); toast.success(`Volviste a los colores de ${t.name}`); }}
+                    className="w-full py-3 rounded-2xl border border-gray-200 text-[10px] font-black uppercase tracking-widest text-gray-600 hover:border-gray-900 hover:text-gray-900 transition-colors"
+                >
+                    ↺ Restablecer el diseño {t.name}
+                </button>
+            );
+        })()}
         <div className="h-px bg-gray-100 w-full" />
 
         {/* 2️⃣ FONDO: COLOR O IMAGEN */}
@@ -2000,7 +2016,7 @@ const confirmReset = () => {
             <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-2">Personalizá el fondo</p>
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between px-2">
-                    <span className="text-xs font-bold text-gray-700 italic uppercase tracking-tighter">Color sólido</span>
+                    <span className="text-xs font-bold text-gray-700 italic uppercase tracking-tighter">Color de fondo</span>
                     <ColorBubble label="Fondo" value={data.snappylink_bg_color} onChange={(v) => { setData({...data, snappylink_bg_color: v}); setUnsavedChanges(true); }} />
                 </div>
                 
@@ -2040,12 +2056,18 @@ const confirmReset = () => {
 
         {/* 4️⃣ BOTONES: COLORES Y SOMBRAS */}
         <div className="space-y-4 pt-4 border-t border-gray-50">
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-2">Estilo de Botones</p>
-            <div className="grid grid-cols-3 gap-2 justify-items-center">
-                <ColorBubble label="Cuerpo" value={data.snappylink_btn_color} onChange={(v) => { setData({...data, snappylink_btn_color: v}); setUnsavedChanges(true); }} />
-                <ColorBubble label="Texto" value={data.snappylink_btn_text_color} onChange={(v) => { setData({...data, snappylink_btn_text_color: v}); setUnsavedChanges(true); }} />
-                <ColorBubble label="Sombra" value={data.snappylink_shadow_color} onChange={(v) => { setData({...data, snappylink_shadow_color: v}); setUnsavedChanges(true); }} />
-            </div>
+            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-2">Estilo de Botones · {bioTemplateById(data.snappylink_template_id).name}</p>
+            {(() => {
+                // Los nombres (y qué colores aparecen) dependen del diseño elegido: lib/bioTemplates labels
+                const lb = bioTemplateById(data.snappylink_template_id).labels;
+                return (
+                    <div className={`grid ${lb.shadow ? 'grid-cols-3' : 'grid-cols-2'} gap-2 justify-items-center`}>
+                        <ColorBubble label={lb.btn} value={data.snappylink_btn_color} onChange={(v) => { setData({...data, snappylink_btn_color: v}); setUnsavedChanges(true); }} />
+                        <ColorBubble label={lb.btnText} value={data.snappylink_btn_text_color} onChange={(v) => { setData({...data, snappylink_btn_text_color: v}); setUnsavedChanges(true); }} />
+                        {lb.shadow && <ColorBubble label={lb.shadow} value={data.snappylink_shadow_color} onChange={(v) => { setData({...data, snappylink_shadow_color: v}); setUnsavedChanges(true); }} />}
+                    </div>
+                );
+            })()}
         </div>
     </div>
 )}

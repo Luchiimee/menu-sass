@@ -11,22 +11,26 @@ export type BioPalette = {
   shadow: string;    // snappylink_shadow_color (sombra, brillo o detalle, según el diseño)
 };
 
+// Nombre de cada color en el panel según cómo lo usa el diseño (null = el diseño no lo usa y no se muestra)
+export type BioLabels = { btn: string; btnText: string; shadow: string | null };
+
 export type BioTemplate = {
   id: string;
   name: string;
   palette: BioPalette;
+  labels: BioLabels;
 };
 
 export const BIO_TEMPLATES: BioTemplate[] = [
-  { id: 'bio-modern',  name: 'Modern',   palette: { bg: '#ffffff', title: '#000000', desc: '#666666', btn: '#000000', btnText: '#000000', shadow: '#000000' } },
-  { id: 'bio-solid',   name: 'Sólido',   palette: { bg: '#F5F5EF', title: '#15160E', desc: '#86877B', btn: '#1BB179', btnText: '#ffffff', shadow: '#1BB179' } },
-  { id: 'bio-glass',   name: 'Glass',    palette: { bg: '#312E81', title: '#ffffff', desc: '#C7D2FE', btn: '#ffffff', btnText: '#ffffff', shadow: '#A5B4FC' } },
-  { id: 'bio-dark',    name: 'Dark',     palette: { bg: '#0B0B0F', title: '#ffffff', desc: '#A1A1AA', btn: '#1C1C22', btnText: '#ffffff', shadow: '#A3E635' } },
-  { id: 'bio-minimal', name: 'Minimal',  palette: { bg: '#ffffff', title: '#111111', desc: '#777777', btn: '#E5E5E5', btnText: '#111111', shadow: '#111111' } },
-  { id: 'bio-retro',   name: 'Retro',    palette: { bg: '#FFE14D', title: '#000000', desc: '#222222', btn: '#ffffff', btnText: '#000000', shadow: '#000000' } },
-  { id: 'bio-elegant', name: 'Elegante', palette: { bg: '#F7F3EE', title: '#1C1A18', desc: '#8A8278', btn: '#B5863A', btnText: '#1C1A18', shadow: '#B5863A' } },
-  { id: 'bio-neon',    name: 'Neón',     palette: { bg: '#050510', title: '#ffffff', desc: '#9CA3AF', btn: '#22D3EE', btnText: '#22D3EE', shadow: '#22D3EE' } },
-  { id: 'bio-soft',    name: 'Soft',     palette: { bg: '#FDF2F8', title: '#831843', desc: '#9D5C7B', btn: '#FBCFE8', btnText: '#831843', shadow: '#F472B6' } },
+  { id: 'bio-modern',  name: 'Modern',   palette: { bg: '#ffffff', title: '#000000', desc: '#666666', btn: '#000000', btnText: '#000000', shadow: '#000000' }, labels: { btn: 'Borde', btnText: 'Texto', shadow: 'Sombra' } },
+  { id: 'bio-solid',   name: 'Sólido',   palette: { bg: '#F5F5EF', title: '#15160E', desc: '#86877B', btn: '#1BB179', btnText: '#ffffff', shadow: '#1BB179' }, labels: { btn: 'Relleno', btnText: 'Texto', shadow: 'Sombra' } },
+  { id: 'bio-glass',   name: 'Glass',    palette: { bg: '#312E81', title: '#ffffff', desc: '#C7D2FE', btn: '#ffffff', btnText: '#ffffff', shadow: '#A5B4FC' }, labels: { btn: 'Vidrio', btnText: 'Texto', shadow: 'Brillo del fondo' } },
+  { id: 'bio-dark',    name: 'Dark',     palette: { bg: '#0B0B0F', title: '#ffffff', desc: '#A1A1AA', btn: '#1C1C22', btnText: '#ffffff', shadow: '#A3E635' }, labels: { btn: 'Relleno', btnText: 'Texto', shadow: 'Borde' } },
+  { id: 'bio-minimal', name: 'Minimal',  palette: { bg: '#ffffff', title: '#111111', desc: '#777777', btn: '#E5E5E5', btnText: '#111111', shadow: '#111111' }, labels: { btn: 'Líneas', btnText: 'Texto', shadow: null } },
+  { id: 'bio-retro',   name: 'Retro',    palette: { bg: '#FFE14D', title: '#000000', desc: '#222222', btn: '#ffffff', btnText: '#000000', shadow: '#000000' }, labels: { btn: 'Relleno', btnText: 'Texto', shadow: 'Borde y sombra' } },
+  { id: 'bio-elegant', name: 'Elegante', palette: { bg: '#F7F3EE', title: '#1C1A18', desc: '#8A8278', btn: '#B5863A', btnText: '#1C1A18', shadow: '#B5863A' }, labels: { btn: 'Bordes', btnText: 'Texto', shadow: null } },
+  { id: 'bio-neon',    name: 'Neón',     palette: { bg: '#050510', title: '#ffffff', desc: '#9CA3AF', btn: '#22D3EE', btnText: '#22D3EE', shadow: '#22D3EE' }, labels: { btn: 'Borde', btnText: 'Texto', shadow: 'Brillo' } },
+  { id: 'bio-soft',    name: 'Soft',     palette: { bg: '#FDF2F8', title: '#831843', desc: '#9D5C7B', btn: '#FBCFE8', btnText: '#831843', shadow: '#F472B6' }, labels: { btn: 'Relleno', btnText: 'Texto', shadow: 'Sombra' } },
 ];
 
 export function bioTemplateById(id: unknown): BioTemplate {
