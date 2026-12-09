@@ -42,7 +42,7 @@ import UrbanoDark from "@/components/templates/UrbanoDark";
 import HeladeriaGrid from "@/components/templates/HeladeriaGrid";
 import HeladeriaSoft from "@/components/templates/HeladeriaSoft";
 import VisualGrid from "@/components/templates/VisualGrid";
-import BioModern from "@/components/templates/bio/BioModern";
+import BioPage, { bioBackgroundStyle } from "@/components/templates/bio/BioPage";
 import ClassicDelivery from "@/components/templates/ClassicDelivery";
 import MinimalWhite from "@/components/templates/MinimalWhite";
 import Carta from "@/components/templates/Carta";
@@ -2638,93 +2638,20 @@ case "spotlight":
   );
 }
 function BioContent({ restaurant }: { restaurant: any }) {
-  // 🛡️ LÓGICA DE LÍMITES PARA EL LINK PÚBLICO
+  // 🛡️ Límite de botones según el plan (el cliente solo ve los que el plan permite)
   const plan = restaurant.subscription_plan?.toLowerCase() || 'light';
   const limit = plan === 'light' ? 2 : plan === 'go' ? 4 : 6;
-  
-  // Recortamos la lista para que el cliente solo vea lo que el plan permite
   const visibleLinks = (restaurant.snappylink_links || []).slice(0, limit);
 
-  // Creamos un objeto de datos filtrado para la plantilla
-  const filteredData = {
-    ...restaurant,
-    snappylink_links: visibleLinks
-  };
-
-  const mainStyle = {
-    backgroundColor: restaurant.snappylink_bg_color || "#ffffff",
-    backgroundImage: restaurant.snappylink_bg_img
-      ? `url(${restaurant.snappylink_bg_img})`
-      : "none",
-    backgroundSize: "cover",
-    backgroundPosition: "center",
-    backgroundAttachment: "fixed",
-  };
-
-  const displayTitle = restaurant.snappylink_title || restaurant.name;
-
   return (
-    <main className="min-h-screen flex flex-col" style={mainStyle}>
+    <main className="min-h-screen flex flex-col relative" style={{ ...bioBackgroundStyle(restaurant), backgroundAttachment: "fixed" }}>
       <div className="max-w-[500px] mx-auto w-full flex-1 flex flex-col items-center pt-16 px-6 relative z-10">
-        
-        {/* HEADER (Logo) */}
-        <div
-          className="w-24 h-24 rounded-full border-4 shadow-xl overflow-hidden mb-6"
-          style={{
-            borderColor:
-              restaurant.snappylink_btn_color || restaurant.theme_color,
-          }}
-        >
-          <img
-            src={
-              getOptimizedImageUrl(
-                restaurant.snappylink_logo_url || restaurant.logo_url || "/placeholder.png",
-                150,
-                75
-              ) as string
-            }
-            className="w-full h-full object-cover"
-            alt="logo"
-          />
-        </div>
-
-        {/* TEXTOS (Título y Bio) */}
-        <div className="text-center space-y-2 mb-10">
-          <h1
-            className="font-black text-2xl uppercase italic tracking-tighter leading-none"
-            style={{ color: restaurant.snappylink_title_color || "#000000" }}
-          >
-            {displayTitle}
-          </h1>
-          <p
-            className="text-xs font-medium max-w-xs"
-            style={{ color: restaurant.snappylink_desc_color || "#666666" }}
-          >
-            {restaurant.snappylink_bio}
-          </p>
-        </div>
-
-        {/* DISEÑO DINÁMICO (Ahora con links filtrados) */}
-        <div className="w-full">
-          <BioModern data={filteredData} /> 
-        </div>
-
-        {/* FOOTER */}
-        <div className="mt-auto py-10">
-          <a
-            href="https://snappy.uno"
-            target="_blank"
-            className="no-underline opacity-30 hover:opacity-100 transition-opacity"
-          >
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] flex items-center gap-2">
-              Potenciado por{" "}
-              <Zap size={12} className="fill-yellow-400 text-yellow-400" />{" "}
-              Snappy
-            </p>
-          </a>
-        </div>
+        <BioPage
+          data={restaurant}
+          links={visibleLinks}
+          logoSrc={getOptimizedImageUrl(restaurant.snappylink_logo_url || restaurant.logo_url || "/placeholder.png", 150, 75) as string}
+        />
       </div>
-
       {restaurant.snappylink_bg_img && (
         <div className="absolute inset-0 bg-black/20 pointer-events-none z-0"></div>
       )}

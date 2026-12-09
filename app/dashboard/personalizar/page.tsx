@@ -11,7 +11,8 @@ import {
   CheckCircle, Utensils, X, Lock, UploadCloud, Star, Eye, Zap, Layers, ChevronDown,Music2, Facebook, Instagram,Globe,MessageCircle,Clock,MapPin,HelpCircle, CalendarIcon, Sparkles
 } from 'lucide-react';
 import Link from 'next/link';
-import BioModern from '../../../components/templates/bio/BioModern';
+import BioPage, { bioBackgroundStyle } from '../../../components/templates/bio/BioPage';
+import { BIO_TEMPLATES, paletteToFields, withMenuLinkSynced, isMenuLink } from '@/lib/bioTemplates';
 import { isAdminEmail } from '@/lib/access';
 import { canUseScheduledDelivery, normalizeDeliveryConfig } from '@/lib/scheduledDelivery';
 
@@ -221,44 +222,15 @@ if (activeTab === 'snappylinks') {
     // Creamos un clon de la data para no modificar el estado original, pero con los links filtrados
     const dataForPreview = { ...data, snappylink_links: visibleLinks };
 
-    const bioStyles = {
-        backgroundColor: data.snappylink_bg_color || '#ffffff',
-        backgroundImage: data.snappylink_bg_img ? `url(${data.snappylink_bg_img})` : 'none',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        color: data.snappylink_text_color || '#000000'
-    };
-
     return (
-      <div className="h-full w-full flex flex-col items-center pt-14 px-6 space-y-6 animate-in fade-in duration-500 overflow-y-auto no-scrollbar" 
-           style={bioStyles}>
-        
-        {/* LOGO */}
-        <div className="w-20 h-20 rounded-full border-2 shadow-xl overflow-hidden shrink-0" 
-             style={{ borderColor: data.snappylink_btn_color || data.theme_color }}>
-          <img src={getOptimizedImageUrl(data.snappylink_logo_url || data.logo_url || '/placeholder.png', 150, 75) as string} className="w-full h-full object-cover" alt="logo" />
-        </div>
-
-        {/* TEXTOS */}
-        <div className="text-center space-y-2">
-          <h2 className="font-black text-lg uppercase italic tracking-tighter leading-none" 
-              style={{ color: data.snappylink_title_color || '#000000' }}>
-            {data.snappylink_title || data.name}
-          </h2>
-          <p className="text-[10px] font-medium leading-relaxed" 
-             style={{ color: data.snappylink_desc_color || '#666666' }}>
-            {data.snappylink_bio || 'Tu bio aparecerá aquí.'}
-          </p>
-        </div>
-
-        {/* BOTONES DINÁMICOS (Usando la data filtrada) */}
-        <div className="w-full pt-4 pb-10">
-          <BioModern data={dataForPreview} />
-        </div>
-
-        <div className="mt-auto pb-6">
-          <p className="text-[8px] font-black text-gray-400 uppercase tracking-[0.3em]">Potenciado por Snappy</p>
-        </div>
+      <div className="h-full w-full flex flex-col items-center pt-14 px-5 animate-in fade-in duration-500 overflow-y-auto no-scrollbar"
+           style={bioBackgroundStyle(data)}>
+        <BioPage
+          data={dataForPreview}
+          links={visibleLinks}
+          logoSrc={getOptimizedImageUrl(data.snappylink_logo_url || data.logo_url || '/placeholder.png', 150, 75) as string}
+          placeholderBio="Tu bio aparecerá aquí."
+        />
       </div>
     );
 }
@@ -892,7 +864,8 @@ const confirmReset = () => {
       restaurant_id: data.id,
       slug: bioSlugToSave,
       bio: data.snappylink_bio,
-      links: data.snappylink_links,
+      // El botón del menú siempre apunta al link actual del menú (si cambió el link, se corrige solo)
+      links: withMenuLinkSynced(data.snappylink_links, data.slug),
       template_id: data.snappylink_template_id,
       is_active: data.is_bio_active,
       title: data.snappylink_title,
@@ -1849,7 +1822,7 @@ const confirmReset = () => {
         // 2. Agregamos el botón del menú si es la primera vez que activa
         const hasMenu = nextLinks.some(l => l.label.includes("Menú"));
         if (nextActive && !hasMenu) {
-            const menuBtn = { label: '📖 Ver Menú Digital', url: `https://snappy.uno/${data.slug}` };
+            const menuBtn = { kind: 'menu', label: '📖 Ver Menú Digital', url: `https://snappy.uno/${data.slug}` };
             nextLinks = [menuBtn, ...nextLinks];
         }
         
@@ -1974,88 +1947,42 @@ const confirmReset = () => {
         {/* 1️⃣ GRILLA DE DISEÑOS (Plantillas) */}
         <div className="space-y-4">
             <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-2">Elegí una plantilla</p>
-            <div className="grid grid-cols-3 gap-4 px-2">
-                {[
-                    { id: 'bio-modern', name: 'Modern', status: 'active' },
-                    { id: 'bio-glass', name: 'Glass', status: 'soon' },
-                    { id: 'bio-dark', name: 'Dark', status: 'soon' }
-                ].map((temp) => (
-                    <button
-                        key={temp.id}
-                        disabled={temp.status === 'soon'}
-                        onClick={() => {
-                            if (temp.status === 'active') {
-                                setData({ ...data, snappylink_template_id: temp.id });
+            <p className="text-[10px] text-gray-400 font-medium ml-2 -mt-2">Al elegir un diseño se aplican sus colores. Después podés cambiarlos abajo.</p>
+            <div className="grid grid-cols-3 gap-3 px-2">
+                {BIO_TEMPLATES.map((temp) => {
+                    const selected = (data.snappylink_template_id || 'bio-modern') === temp.id;
+                    // Miniatura: la página real con los colores del diseño y unos botones de ejemplo
+                    const sample = {
+                        ...data, ...paletteToFields(temp.palette), snappylink_template_id: temp.id, snappylink_bg_img: '',
+                        snappylink_bio: data.snappylink_bio || 'Tu bio aparecerá aquí.',
+                    };
+                    const sampleLinks = (data.snappylink_links?.length ? data.snappylink_links : [{ label: 'Ver menú' }, { label: 'WhatsApp' }, { label: 'Instagram' }]).slice(0, 3);
+                    return (
+                        <button
+                            key={temp.id}
+                            type="button"
+                            onClick={() => {
+                                setData({ ...data, snappylink_template_id: temp.id, ...paletteToFields(temp.palette) });
                                 setUnsavedChanges(true);
-                            }
-                        }}
-                        className={`relative flex flex-col items-center gap-2.5 group transition-all ${temp.status === 'active' ? 'active:scale-95' : 'cursor-default'}`}
-                    >
-                        {/* Mockup de Celular Fiel al Diseño */}
-                        <div className={`w-full aspect-[9/16] rounded-[1.5rem] border-2 transition-all overflow-hidden flex flex-col p-2.5 gap-1.5 shadow-sm relative ${
-                            data.snappylink_template_id === temp.id 
-                            ? 'border-fresco ring-4 ring-[#F0FAF6] shadow-[#E8F7F1]' 
-                            : 'border-gray-100 bg-white hover:border-fresco'
-                        } ${temp.status === 'soon' ? 'opacity-40 grayscale' : ''}`}>
-                            
-                            {/* Pantalla Interna */}
-                            <div className={`w-full h-full rounded-[1rem] flex flex-col items-center pt-4 gap-3 ${temp.id === 'bio-dark' ? 'bg-zinc-950' : 'bg-zinc-50'}`}>
-                                
-                                {/* Foto de Perfil Mini */}
-                                <div className={`w-6 h-6 rounded-full shrink-0 ${
-                                    temp.id === 'bio-dark' ? 'bg-zinc-800' : 'bg-white'
-                                } shadow-sm border border-gray-100`}></div>
-                                
-                                {/* Líneas de Texto (Nombre y Bio) */}
-                                <div className="space-y-1 w-full flex flex-col items-center px-2">
-                                    <div className={`w-10 h-1 rounded-full ${temp.id === 'bio-dark' ? 'bg-zinc-700' : 'bg-gray-300'}`}></div>
-                                    <div className={`w-14 h-0.5 rounded-full ${temp.id === 'bio-dark' ? 'bg-zinc-800' : 'bg-gray-200'}`}></div>
-                                </div>
-
-                                {/* BOTONES MOCKUP (Estilo BioModern: rounded-full + sombra sólida) */}
-                                <div className="w-full px-2 space-y-2 mt-1">
-                                    {[1, 2, 3].map((b) => (
-                                        <div 
-                                            key={b} 
-                                            className={`w-full h-2.5 rounded-full border-2 transition-all ${
-                                                temp.id === 'bio-modern' 
-                                                    ? 'bg-white border-fresco/20 shadow-[2px_2px_0px_rgba(79,70,229,0.2)]' 
-                                                    : temp.id === 'bio-glass' 
-                                                        ? 'bg-white/30 border-white shadow-sm' 
-                                                        : 'bg-zinc-900 border-zinc-700 shadow-[2px_2px_0px_rgba(0,0,0,1)]'
-                                            }`}
-                                        ></div>
-                                    ))}
-                                </div>
-
-                                {/* Iconos de redes abajo mini */}
-                                <div className="flex gap-1.5 mt-auto pb-3">
-                                    <div className="w-3 h-3 rounded-full bg-gray-200/50"></div>
-                                    <div className="w-3 h-3 rounded-full bg-gray-200/50"></div>
-                                    <div className="w-3 h-3 rounded-full bg-gray-200/50"></div>
-                                </div>
-                            </div>
-
-                            {/* Banner "Próximamente" para las bloqueadas */}
-                            {temp.status === 'soon' && (
-                                <div className="absolute inset-0 flex items-center justify-center bg-white/20 backdrop-blur-[1px] z-10">
-                                    <div className="bg-fresco text-white text-[6px] font-black uppercase tracking-tighter px-2 py-1 rounded-md shadow-xl transform -rotate-12 border border-white/20">
-                                        Soon
+                            }}
+                            className="flex flex-col items-center gap-2 active:scale-95 transition-transform"
+                        >
+                            <div className={`w-full aspect-[9/16] rounded-[1.25rem] border-2 overflow-hidden relative transition-all ${selected ? 'border-fresco ring-4 ring-[#F0FAF6]' : 'border-gray-100 hover:border-fresco'}`}>
+                                <div className="absolute inset-0 overflow-hidden" style={bioBackgroundStyle(sample)}>
+                                    <div className="pointer-events-none origin-top-left px-5 pt-10" style={{ width: 320, transform: 'scale(0.3)' }}>
+                                        <BioPage
+                                            data={sample}
+                                            links={sampleLinks}
+                                            logoSrc={getOptimizedImageUrl(data.snappylink_logo_url || data.logo_url || '/placeholder.png', 150, 75) as string}
+                                            footer={false}
+                                        />
                                     </div>
                                 </div>
-                            )}
-                        </div>
-
-                        {/* Nombre del diseño */}
-                        <div className="text-center">
-                            <p className={`text-[9px] font-black uppercase tracking-tighter leading-none ${
-                                data.snappylink_template_id === temp.id ? 'text-fresco' : 'text-gray-400'
-                            }`}>
-                                {temp.name}
-                            </p>
-                        </div>
-                    </button>
-                ))}
+                            </div>
+                            <p className={`text-[9px] font-black uppercase tracking-tighter leading-none ${selected ? 'text-fresco' : 'text-gray-400'}`}>{temp.name}</p>
+                        </button>
+                    );
+                })}
             </div>
         </div>
         <div className="h-px bg-gray-100 w-full" />
@@ -2259,6 +2186,12 @@ const confirmReset = () => {
                         <Trash2 size={16} />
                     </button>
                 </div>
+                {isMenuLink(link) ? (
+                    // El botón del menú sigue solo al link del menú: si lo cambiás, el botón se actualiza.
+                    <p className="w-full p-2 border-b border-gray-100 text-[10px] text-gray-400 font-medium">
+                        snappy.uno/{data.slug} · <span className="text-fresco font-bold">se actualiza solo con el link de tu menú</span>
+                    </p>
+                ) : (
                 <input
                     value={link.url}
                     onChange={(e) => {
@@ -2270,6 +2203,7 @@ const confirmReset = () => {
                     className="w-full p-2 border-b border-gray-100 text-[10px] text-fresco outline-none font-medium"
                     placeholder="Pegá el link aquí"
                 />
+                )}
             </div>
         );
     })}
