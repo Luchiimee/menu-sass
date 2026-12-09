@@ -31,6 +31,9 @@ export const BIO_TEMPLATES: BioTemplate[] = [
   { id: 'bio-elegant', name: 'Elegante', palette: { bg: '#F7F3EE', title: '#1C1A18', desc: '#8A8278', btn: '#B5863A', btnText: '#1C1A18', shadow: '#B5863A' }, labels: { btn: 'Bordes', btnText: 'Texto', shadow: null } },
   { id: 'bio-neon',    name: 'Neón',     palette: { bg: '#050510', title: '#ffffff', desc: '#9CA3AF', btn: '#22D3EE', btnText: '#22D3EE', shadow: '#22D3EE' }, labels: { btn: 'Borde', btnText: 'Texto', shadow: 'Brillo' } },
   { id: 'bio-soft',    name: 'Soft',     palette: { bg: '#FDF2F8', title: '#831843', desc: '#9D5C7B', btn: '#FBCFE8', btnText: '#831843', shadow: '#F472B6' }, labels: { btn: 'Relleno', btnText: 'Texto', shadow: 'Sombra' } },
+  { id: 'bio-card',      name: 'Tarjeta',   palette: { bg: '#E8EDF4', title: '#0F172A', desc: '#64748B', btn: '#F1F5F9', btnText: '#0F172A', shadow: '#ffffff' }, labels: { btn: 'Relleno', btnText: 'Texto', shadow: 'Tarjeta' } },
+  { id: 'bio-gradient',  name: 'Degradé',   palette: { bg: '#7C3AED', title: '#ffffff', desc: '#F3E8FF', btn: '#ffffff', btnText: '#6D28D9', shadow: '#EC4899' }, labels: { btn: 'Relleno', btnText: 'Texto', shadow: '2° color del fondo' } },
+  { id: 'bio-editorial', name: 'Editorial', palette: { bg: '#F4F1EA', title: '#111111', desc: '#555555', btn: '#111111', btnText: '#111111', shadow: '#C2410C' }, labels: { btn: 'Líneas', btnText: 'Texto', shadow: 'Números' } },
 ];
 
 export function bioTemplateById(id: unknown): BioTemplate {

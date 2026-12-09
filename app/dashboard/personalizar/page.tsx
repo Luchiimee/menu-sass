@@ -558,6 +558,21 @@ const getLinksLimit = () => {
         snappylink_links: bioData?.links || [],
         is_bio_active: bioData?.is_active !== undefined ? bioData.is_active : true,
         snappylink_template_id: bioData?.template_id || 'bio-modern',
+        // Lo guardado de SnappyLinks (antes no se cargaba: el panel mostraba los colores por defecto y al guardar se
+        // perdían los del dueño). Sin valor guardado, los del diseño elegido.
+        snappylink_title: bioData?.title || '',
+        snappylink_title_color: bioData?.title_color || bioTemplateById(bioData?.template_id).palette.title,
+        snappylink_desc_color: bioData?.desc_color || bioTemplateById(bioData?.template_id).palette.desc,
+        snappylink_bg_color: bioData?.bg_color || bioTemplateById(bioData?.template_id).palette.bg,
+        snappylink_bg_img: bioData?.bg_img || '',
+        snappylink_bg_overlay: bioData?.bg_overlay ?? null,
+        snappylink_bg_overlay_color: bioData?.bg_overlay_color || 'dark',
+        snappylink_btn_color: bioData?.btn_color || bioTemplateById(bioData?.template_id).palette.btn,
+        snappylink_btn_text_color: bioData?.btn_text_color || bioTemplateById(bioData?.template_id).palette.btnText,
+        snappylink_shadow_color: bioData?.shadow_color || bioTemplateById(bioData?.template_id).palette.shadow,
+        snappylink_logo_url: bioData?.logo_url || null,
+        snappylink_social_links: bioData?.social_links || [],
+        snappylink_social_pos: bioData?.social_pos || 'bottom',
         
      scheduled_delivery_enabled: rest.scheduled_delivery_enabled ?? false,
   scheduled_delivery_slots: rest.scheduled_delivery_slots ?? {},
@@ -881,6 +896,8 @@ const confirmReset = () => {
       desc_color: data.snappylink_desc_color,   
       bg_color: data.snappylink_bg_color,
       bg_img: data.snappylink_bg_img,
+      bg_overlay: data.snappylink_bg_overlay ?? null,
+      bg_overlay_color: data.snappylink_bg_overlay_color || 'dark',
       btn_color: data.snappylink_btn_color,
       btn_text_color: data.snappylink_btn_text_color,
       shadow_color: data.snappylink_shadow_color,
@@ -2050,6 +2067,35 @@ const confirmReset = () => {
                         </div>
                     )}
                 </div>
+                {data.snappylink_bg_img && (() => {
+                    // Capa sobre la foto para que se lea el texto: oscura o clara, con la opacidad que elija (0 a 90 %)
+                    const raw = Number(data.snappylink_bg_overlay);
+                    const pct = Math.round((data.snappylink_bg_overlay === null || data.snappylink_bg_overlay === undefined || !Number.isFinite(raw) ? 0.2 : raw) * 100);
+                    const setPct = (v: number) => { setData({ ...data, snappylink_bg_overlay: Math.min(90, Math.max(0, v)) / 100 }); setUnsavedChanges(true); };
+                    const tone = data.snappylink_bg_overlay_color === 'light' ? 'light' : 'dark';
+                    return (
+                        <div className="p-4 bg-gray-50 rounded-3xl space-y-3">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-gray-700 italic uppercase tracking-tighter">Capa sobre la imagen</span>
+                                <div className="flex bg-white rounded-full p-1 border border-gray-100">
+                                    {(['dark', 'light'] as const).map((tn) => (
+                                        <button key={tn} type="button" onClick={() => { setData({ ...data, snappylink_bg_overlay_color: tn }); setUnsavedChanges(true); }}
+                                            className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${tone === tn ? 'bg-black text-white' : 'text-gray-400'}`}>
+                                            {tn === 'dark' ? 'Oscura' : 'Clara'}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <button type="button" onClick={() => setPct(pct - 5)} className="w-8 h-8 rounded-full bg-white border border-gray-200 font-black text-gray-600 shrink-0">−</button>
+                                <input type="range" min={0} max={90} step={1} value={pct} onChange={(e) => setPct(Number(e.target.value))} className="flex-1 accent-black" aria-label="Opacidad de la capa" />
+                                <button type="button" onClick={() => setPct(pct + 5)} className="w-8 h-8 rounded-full bg-white border border-gray-200 font-black text-gray-600 shrink-0">+</button>
+                                <span className="w-10 text-right text-[11px] font-black text-gray-700">{pct}%</span>
+                            </div>
+                            <p className="text-[10px] text-gray-400 font-medium">Si el texto no se lee sobre la foto, subí la capa. Oscura para textos claros, clara para textos oscuros.</p>
+                        </div>
+                    );
+                })()}
             </div>
         </div>
 

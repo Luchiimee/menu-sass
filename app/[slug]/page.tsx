@@ -2652,9 +2652,6 @@ function BioContent({ restaurant }: { restaurant: any }) {
           logoSrc={getOptimizedImageUrl(restaurant.snappylink_logo_url || restaurant.logo_url || "/placeholder.png", 150, 75) as string}
         />
       </div>
-      {restaurant.snappylink_bg_img && (
-        <div className="absolute inset-0 bg-black/20 pointer-events-none z-0"></div>
-      )}
     </main>
   );
 }

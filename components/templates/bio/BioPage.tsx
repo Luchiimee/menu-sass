@@ -30,7 +30,14 @@ export function bioBackgroundStyle(data: any): CSSProperties {
     backgroundSize: 'cover',
     backgroundPosition: 'center',
   };
-  if (data?.snappylink_bg_img) return { ...base, backgroundImage: `url(${data.snappylink_bg_img})` };
+  if (data?.snappylink_bg_img) {
+    // Capa de color sobre la foto para que se lea el texto (oscura o clara, con la opacidad que elige el dueño)
+    const raw = Number(data?.snappylink_bg_overlay);
+    const op = Number.isFinite(raw) && data?.snappylink_bg_overlay !== null && data?.snappylink_bg_overlay !== undefined ? Math.min(0.9, Math.max(0, raw)) : 0.2;
+    const tint = data?.snappylink_bg_overlay_color === 'light' ? '#ffffff' : '#000000';
+    return { ...base, backgroundImage: `linear-gradient(${alpha(tint, op)}, ${alpha(tint, op)}), url(${data.snappylink_bg_img})` };
+  }
+  if (t.id === 'bio-gradient') return { ...base, backgroundImage: `linear-gradient(160deg, ${bg} 0%, ${data?.snappylink_shadow_color || t.palette.shadow} 100%)` };
   // Glass sin foto: un degradé suave sobre el color, para que el vidrio se note
   if (t.id === 'bio-glass') return { ...base, backgroundImage: `radial-gradient(circle at 20% 10%, ${alpha('#ffffff', 0.25)}, transparent 45%), radial-gradient(circle at 85% 80%, ${alpha(data?.snappylink_shadow_color || t.palette.shadow, 0.45)}, transparent 50%)` };
   return base;
@@ -54,6 +61,12 @@ function buttonStyle(id: string, c: Colors): { className: string; style: CSSProp
       return { className: 'rounded-none py-4', style: { color: c.btnText, border: `1px solid ${c.btn}`, backgroundColor: 'transparent' }, arrow: false, align: 'center' };
     case 'bio-neon':
       return { className: 'rounded-full py-3.5', style: { color: c.btnText, border: `2px solid ${c.btn}`, boxShadow: `0 0 14px ${alpha(c.shadow, 0.7)}, inset 0 0 10px ${alpha(c.shadow, 0.25)}` }, arrow: false, align: 'center' };
+    case 'bio-card':
+      return { className: 'rounded-xl py-3.5', style: { backgroundColor: c.btn, color: c.btnText }, arrow: true, align: 'left' };
+    case 'bio-gradient':
+      return { className: 'rounded-full py-4', style: { backgroundColor: c.btn, color: c.btnText, boxShadow: '0 10px 25px rgba(0,0,0,0.18)' }, arrow: false, align: 'center' };
+    case 'bio-editorial':
+      return { className: 'rounded-none py-5 px-0', style: { color: c.btnText, borderTop: `2px solid ${c.btn}` }, arrow: true, align: 'left' };
     case 'bio-soft':
       return { className: 'rounded-full py-4', style: { backgroundColor: c.btn, color: c.btnText, boxShadow: `0 4px 0 ${c.shadow}` }, arrow: false, align: 'center' };
     default: // bio-modern
@@ -64,6 +77,9 @@ function buttonStyle(id: string, c: Colors): { className: string; style: CSSProp
 function labelClass(id: string) {
   switch (id) {
     case 'bio-elegant': return 'text-[11px] uppercase tracking-[0.3em] font-medium';
+    case 'bio-editorial': return 'text-xl font-black tracking-tight';
+    case 'bio-card': return 'text-sm font-bold';
+    case 'bio-gradient': return 'text-sm font-black';
     case 'bio-minimal': return 'text-sm font-semibold';
     case 'bio-dark': return 'text-sm font-bold';
     case 'bio-solid':
@@ -79,6 +95,9 @@ function titleClass(id: string) {
     case 'bio-soft': return 'text-2xl font-black';
     case 'bio-neon': return 'text-2xl font-black uppercase tracking-widest';
     case 'bio-retro': return 'text-3xl font-black uppercase';
+    case 'bio-editorial': return 'text-5xl font-black tracking-tighter leading-[0.9]';
+    case 'bio-card': return 'text-xl font-black';
+    case 'bio-gradient': return 'text-3xl font-black tracking-tight';
     default: return 'text-2xl font-black uppercase italic tracking-tighter leading-none';
   }
 }
@@ -120,13 +139,16 @@ export default function BioPage({
   const socialColor = t.id === 'bio-modern' ? c.btn : t.id === 'bio-neon' ? c.btnText : c.title;
   const synced = withMenuLinkSynced(links, data?.slug);
 
-  const avatarClass = t.id === 'bio-minimal' || t.id === 'bio-retro' ? 'rounded-2xl' : t.id === 'bio-elegant' ? 'rounded-full' : 'rounded-full';
+  const avatarClass = t.id === 'bio-minimal' || t.id === 'bio-retro' || t.id === 'bio-card' ? 'rounded-2xl' : t.id === 'bio-editorial' ? 'rounded-none' : 'rounded-full';
+  const left = t.id === 'bio-editorial';
   const avatarStyle: CSSProperties =
     t.id === 'bio-modern' ? { border: `4px solid ${c.btn}` }
     : t.id === 'bio-retro' ? { border: `3px solid ${c.shadow}`, boxShadow: `5px 5px 0 ${c.shadow}` }
     : t.id === 'bio-neon' ? { border: `2px solid ${c.btn}`, boxShadow: `0 0 18px ${alpha(c.shadow, 0.7)}` }
     : t.id === 'bio-elegant' ? { border: `1px solid ${c.btn}`, padding: 4 }
     : t.id === 'bio-glass' ? { border: `2px solid ${alpha('#ffffff', 0.5)}` }
+    : t.id === 'bio-gradient' ? { border: `4px solid ${alpha('#ffffff', 0.85)}`, boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }
+    : t.id === 'bio-editorial' ? { }
     : { boxShadow: '0 10px 25px rgba(0,0,0,0.12)' };
 
   const socials: { key: string; href: string; icon: ReactNode }[] = [];
@@ -148,21 +170,21 @@ export default function BioPage({
   const pos = data?.snappylink_social_pos || 'bottom';
   const bio = data?.snappylink_bio || placeholderBio || '';
 
-  return (
-    <div className="w-full flex flex-col items-center">
-      <div className={`w-24 h-24 overflow-hidden mb-6 shrink-0 ${avatarClass}`} style={avatarStyle}>
+  const content = (
+    <>
+      <div className={`${left ? 'w-16 h-16 self-start' : 'w-24 h-24'} overflow-hidden mb-6 shrink-0 ${avatarClass}`} style={avatarStyle}>
         <img src={logoSrc} className={`w-full h-full object-cover ${avatarClass}`} alt="logo" />
       </div>
 
-      <div className="text-center space-y-2 mb-8 px-2">
+      <div className={`${left ? 'text-left self-stretch' : 'text-center px-2'} space-y-2 mb-8`}>
         <h1 className={titleClass(t.id)} style={{ color: c.title, ...serif }}>{data?.snappylink_title || data?.name}</h1>
         {t.id === 'bio-elegant' && <div className="mx-auto w-10 h-px" style={{ backgroundColor: c.btn }} />}
-        {bio && <p className="text-xs font-medium max-w-xs mx-auto leading-relaxed" style={{ color: c.desc }}>{bio}</p>}
+        {bio && <p className={`text-xs font-medium max-w-xs leading-relaxed ${left ? '' : 'mx-auto'}`} style={{ color: c.desc }}>{bio}</p>}
       </div>
 
       {pos === 'top' && <Socials />}
 
-      <div className={`w-full ${t.id === 'bio-minimal' ? 'space-y-0' : 'space-y-4'}`}>
+      <div className={`w-full ${t.id === 'bio-minimal' || t.id === 'bio-editorial' ? 'space-y-0' : t.id === 'bio-card' ? 'space-y-2.5' : 'space-y-4'}`}>
         {synced.map((link: any, i: number) => {
           const b = buttonStyle(t.id, c);
           return (
@@ -174,6 +196,7 @@ export default function BioPage({
               className={`group w-full px-5 flex items-center gap-3 transition-transform active:scale-[0.98] hover:-translate-y-0.5 ${b.className}`}
               style={{ ...b.style, ...serif }}
             >
+              {t.id === 'bio-editorial' && <span className="text-xs font-black w-7 shrink-0" style={{ color: c.shadow }}>{String(i + 1).padStart(2, '0')}</span>}
               <span className={`flex-1 ${b.align === 'center' ? 'text-center' : 'text-left'} ${labelClass(t.id)}`}>{link.label}</span>
               {b.arrow && <ArrowUpRight size={16} className="opacity-60 group-hover:opacity-100 shrink-0" />}
             </a>
@@ -182,6 +205,17 @@ export default function BioPage({
       </div>
 
       {pos !== 'top' && <Socials />}
+    </>
+  );
+
+  return (
+    <div className="w-full flex flex-col items-center">
+      {t.id === 'bio-card' ? (
+        // Tarjeta: todo adentro de una tarjeta sobre el fondo
+        <div className="w-full flex flex-col items-center rounded-[2rem] px-6 pt-8 pb-4" style={{ backgroundColor: c.shadow, boxShadow: '0 20px 50px rgba(15,23,42,0.12)' }}>
+          {content}
+        </div>
+      ) : content}
 
       {footer && (
         <a href="https://snappy.uno" target="_blank" rel="noopener noreferrer" className="mt-8 py-6 no-underline opacity-40 hover:opacity-100 transition-opacity">
