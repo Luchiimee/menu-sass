@@ -27,11 +27,11 @@ const HEADER_ON_IMAGE = ['classic'];
 // fuertes que compiten (por eso la Noche vieja, amarillo + oliva + naranja, se veía "rota").
 export const BRAND_PALETTES: { name: string; primary: string; secondary: string; accent: string; mode: BrandMode }[] = [
   { name: 'Snappy', primary: '#1BB179', secondary: '#0F5C40', accent: '#F2C94C', mode: 'light' },
-  { name: 'Parrilla', primary: '#D64933', secondary: '#E8A87C', accent: '#F4B942', mode: 'dark' },
-  { name: 'Noche', primary: '#E9B949', secondary: '#E9DCC0', accent: '#C9973A', mode: 'dark' },
-  { name: 'Mar', primary: '#0E7490', secondary: '#155E75', accent: '#FDBA74', mode: 'light' },
+  { name: 'Parrilla', primary: '#D64933', secondary: '#E9D8C4', accent: '#E67E22', mode: 'dark' },
+  { name: 'Noche', primary: '#B08D3F', secondary: '#E8E2D5', accent: '#C9A45C', mode: 'dark' },
+  { name: 'Mar', primary: '#1F4E5F', secondary: '#5AA9A3', accent: '#E2683C', mode: 'light' },
   { name: 'Pizzería', primary: '#C62828', secondary: '#2E7D32', accent: '#F6E7C8', mode: 'light' },
-  { name: 'Café', primary: '#7B4B2A', secondary: '#A9744F', accent: '#EADBC8', mode: 'light' },
+  { name: 'Café', primary: '#6F4E37', secondary: '#A9744F', accent: '#7D8A5B', mode: 'light' },
 ];
 
 // ---------- color helpers ----------
@@ -124,6 +124,7 @@ export function brandColumns(templateId: string, primaryIn: string, secondaryIn:
   const badge = parsedA ? A : P;
 
   const accentText = readableOn(P, card, 3);
+  const promoBg = dark ? mix(bg, A, 0.18) : mix(WHITE, A, 0.2);
 
   const out: Record<string, string> = {
     bg_color: bg,
@@ -142,8 +143,10 @@ export function brandColumns(templateId: string, primaryIn: string, secondaryIn:
     cat_active_text_color: onColor(P),
     search_bg_color: surface,
     search_icon_color: S ? readableOn(S, surface, 3) : readableOn(muted, surface, 3),
-    promo_bg_color: A,
-    promo_text_color: !parsedA && contrast(readableOn(P, A, 4.5), A) >= 4.5 ? readableOn(P, A, 4.5) : onColor(A),
+    // La franja de promo es un bloque ancho: con el acento puro compite con el encabezado (regla 60-30-10).
+    // Va como un tinte suave del acento y el texto en el acento, que queda como el 10 % que resalta.
+    promo_bg_color: promoBg,
+    promo_text_color: readableOn(A, promoBg, 4.5),
     hero_badge_bg: badge,
     hero_badge_color: onColor(badge),
   };
