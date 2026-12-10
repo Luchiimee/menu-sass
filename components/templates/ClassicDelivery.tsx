@@ -325,7 +325,21 @@ const headerBg = restaurant.theme_color || '#1a1a2e';
           );
         })}
       </div>
-      
+
+      {/* Local cerrado: avisa en vez de no hacer nada al tocar + */}
+      {showClosedModal && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center p-6 animate-in fade-in duration-200">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowClosedModal(false)} />
+          <div className="bg-white w-full max-w-xs p-8 rounded-[2.5rem] shadow-2xl text-center relative animate-in zoom-in-95 duration-300">
+            <div className="w-16 h-16 bg-red-50 text-red-500 rounded-3xl flex items-center justify-center mx-auto mb-4">
+              <Clock size={32} strokeWidth={2.5} />
+            </div>
+            <h3 className="text-xl font-black uppercase italic tracking-tighter text-gray-900 leading-none">Local Cerrado</h3>
+            <p className="text-[10px] text-gray-400 font-bold mt-3 uppercase tracking-widest leading-relaxed">¡Hola! Estamos fuera de horario, pero podés ver el menú.</p>
+            <button onClick={() => setShowClosedModal(false)} className="mt-6 w-full py-4 bg-gray-900 text-white rounded-2xl font-black uppercase text-[11px] tracking-[0.2em] shadow-lg active:scale-95 transition-all">Entendido</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
