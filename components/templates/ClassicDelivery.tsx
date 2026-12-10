@@ -262,13 +262,13 @@ const headerBg = restaurant.theme_color || '#1a1a2e';
           if (catProducts.length === 0) return null;
 
           return (
-            <div key={cat.id}>
+            <div key={cat.id} style={{padding:'12px 12px 4px'}}>
               {catProducts.map((p) => {
                 const cartItem = getCartItem(p.id);
                 const extras = getExtrasForProduct(p.id);
 
                 return (
-                  <div key={p.id} style={{background: cardBg, borderBottom: '1px solid rgba(0,0,0,0.05)', padding:'16px 20px'}}>
+                  <div key={p.id} style={{background: cardBg, borderRadius:'14px', border:'1px solid rgba(128,128,128,0.12)', boxShadow:'0 1px 3px rgba(0,0,0,0.06)', padding:'14px 16px', marginBottom:'10px'}}>
                     <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
                       <div className="flex-1 pr-4 text-left">
                         <div style={{fontWeight:800, fontSize:'14px', color:prodName}}>{p.name}</div>
