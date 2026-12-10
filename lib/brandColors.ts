@@ -27,11 +27,17 @@ const HEADER_ON_IMAGE = ['classic'];
 // fuertes que compiten (por eso la Noche vieja, amarillo + oliva + naranja, se veía "rota").
 export const BRAND_PALETTES: { name: string; primary: string; secondary: string; accent: string; mode: BrandMode }[] = [
   { name: 'Snappy', primary: '#1BB179', secondary: '#0F5C40', accent: '#F2C94C', mode: 'light' },
-  { name: 'Parrilla', primary: '#D64933', secondary: '#E9D8C4', accent: '#E67E22', mode: 'dark' },
-  { name: 'Noche', primary: '#B08D3F', secondary: '#E8E2D5', accent: '#C9A45C', mode: 'dark' },
-  { name: 'Mar', primary: '#1F4E5F', secondary: '#5AA9A3', accent: '#E2683C', mode: 'light' },
   { name: 'Pizzería', primary: '#C62828', secondary: '#2E7D32', accent: '#F6E7C8', mode: 'light' },
+  { name: 'Brasa', primary: '#C8452C', secondary: '#E9D8C4', accent: '#E6A23C', mode: 'dark' },
+  { name: 'Parrilla', primary: '#9E2B25', secondary: '#5C4033', accent: '#D9A441', mode: 'light' },
+  { name: 'Noche', primary: '#B08D3F', secondary: '#E8E2D5', accent: '#8C6D2C', mode: 'dark' },
+  { name: 'Costa', primary: '#1F4E5F', secondary: '#5AA9A3', accent: '#E2683C', mode: 'light' },
   { name: 'Café', primary: '#6F4E37', secondary: '#A9744F', accent: '#7D8A5B', mode: 'light' },
+  { name: 'Verde', primary: '#4F7942', secondary: '#88B04B', accent: '#E9A85C', mode: 'light' },
+  { name: 'Sushi', primary: '#D7263D', secondary: '#F5F0E6', accent: '#C9A45C', mode: 'dark' },
+  { name: 'Diner', primary: '#E63946', secondary: '#1D3557', accent: '#FFB703', mode: 'light' },
+  { name: 'Heladería', primary: '#E56B9F', secondary: '#7FC8C0', accent: '#FFD6A5', mode: 'light' },
+  { name: 'Cervecería', primary: '#D98E04', secondary: '#F2E8CF', accent: '#8C3B1E', mode: 'dark' },
 ];
 
 // ---------- color helpers ----------
