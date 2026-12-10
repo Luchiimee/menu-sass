@@ -22,13 +22,16 @@ export const LIGHT_ONLY_TEMPLATES = ['icecream-v1'];
 // Plantillas donde el nombre y la descripción del local van sobre el encabezado de color principal (o la portada).
 const HEADER_ON_IMAGE = ['classic'];
 
+// Paletas de ejemplo. Regla para que combinen: el secundario es el MISMO tono que el principal (más oscuro o más
+// claro) y el acento es un análogo (vecino en el círculo cromático) o un complementario suave. Nunca tres colores
+// fuertes que compiten (por eso la Noche vieja, amarillo + oliva + naranja, se veía "rota").
 export const BRAND_PALETTES: { name: string; primary: string; secondary: string; accent: string; mode: BrandMode }[] = [
-  { name: 'Snappy', primary: '#1BB179', secondary: '#15160E', accent: '#F2C94C', mode: 'light' },
-  { name: 'Parrilla', primary: '#C2410C', secondary: '#7C2D12', accent: '#F2C94C', mode: 'light' },
-  { name: 'Noche', primary: '#F2C94C', secondary: '#8A8B7E', accent: '#E85D3F', mode: 'dark' },
-  { name: 'Mar', primary: '#378ADD', secondary: '#1D4F82', accent: '#FFB703', mode: 'light' },
-  { name: 'Pizzería', primary: '#D62828', secondary: '#1F7A3A', accent: '#F2C94C', mode: 'light' },
-  { name: 'Café', primary: '#8B5E3C', secondary: '#3B2A1F', accent: '#E8D5BE', mode: 'light' },
+  { name: 'Snappy', primary: '#1BB179', secondary: '#0F5C40', accent: '#F2C94C', mode: 'light' },
+  { name: 'Parrilla', primary: '#D64933', secondary: '#E8A87C', accent: '#F4B942', mode: 'dark' },
+  { name: 'Noche', primary: '#E9B949', secondary: '#E9DCC0', accent: '#C9973A', mode: 'dark' },
+  { name: 'Mar', primary: '#0E7490', secondary: '#155E75', accent: '#FDBA74', mode: 'light' },
+  { name: 'Pizzería', primary: '#C62828', secondary: '#2E7D32', accent: '#F6E7C8', mode: 'light' },
+  { name: 'Café', primary: '#7B4B2A', secondary: '#A9744F', accent: '#EADBC8', mode: 'light' },
 ];
 
 // ---------- color helpers ----------
@@ -101,16 +104,18 @@ export function brandColumns(templateId: string, primaryIn: string, secondaryIn:
   const dark = mode === 'dark';
 
   // Neutros con un toque del principal
-  const bg = dark ? mix('#121212', P, 0.06) : mix('#FFFFFF', P, 0.04);
-  const card = dark ? mix('#1E1E1E', P, 0.08) : WHITE;
-  const surface = dark ? mix('#262626', P, 0.12) : mix('#FFFFFF', P, 0.09);
+  // Fondo, tarjetas y buscador salen del MISMO color (el fondo) subiendo de a poco la luz, así son de la misma
+  // familia y no tres grises distintos que no combinan.
+  const bg = dark ? mix('#121212', P, 0.05) : mix('#FFFFFF', P, 0.035);
+  const card = dark ? mix(bg, '#FFFFFF', 0.05) : WHITE;
+  const surface = dark ? mix(bg, '#FFFFFF', 0.09) : mix('#FFFFFF', P, 0.07);
   const ink = readableOn(dark ? mix('#F5F5F5', P, 0.06) : mix('#111111', P, 0.15), card, 7);
   const muted = readableOn(dark ? mix('#A3A3A3', P, 0.1) : mix('#6B6B6B', P, 0.12), card, 4.5);
 
   // Secundario (etiquetas, categorías, detalles): si no hay, las categorías quedan neutras
   const parsedS = parseHex(secondaryIn || '');
   const S = parsedS ? toHex(parsedS) : null;
-  const catBg = S ? mix(surface, S, dark ? 0.22 : 0.14) : surface;
+  const catBg = S ? mix(surface, S, dark ? 0.16 : 0.12) : surface;
   const catText = S ? readableOn(S, catBg, 4.5) : readableOn(muted, catBg, 4.5);
 
   // Acento (promos, descuentos, destacado): si no hay, un tono suave del principal
