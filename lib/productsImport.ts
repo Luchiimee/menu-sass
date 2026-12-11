@@ -312,6 +312,10 @@ export function validateImport(records: readonly RawRow[] | null | undefined, ct
     if (tipo === 'peso' && variaciones.length === 0 && !errors.some((e) => e.startsWith('variaciones'))) {
       errors.push('variaciones: los productos por peso necesitan al menos una (ej: 100g:1500|1kg:12000)');
     }
+    // El panel solo tiene opciones de venta en productos por peso: en unidad quedarían ocultas y cambiarían el precio
+    if (tipo === 'unidad' && variaciones.length > 0) {
+      errors.push('variaciones: solo van en productos por peso (tipo_venta "peso"); en unidad dejala vacía');
+    }
     // precio: obligatorio en unidad; en peso puede quedar vacío (0)
     let precio = 0;
     if (precioRaw === '') {
@@ -402,7 +406,7 @@ export function checkProductLimit(current: number, incoming: number, max: number
 
 export const TEMPLATE_EXAMPLE_ROWS: readonly (readonly string[])[] = [
   ['Pizzas', 'Muzzarella', 'Salsa de tomate, muzzarella y aceitunas', '9500', 'unidad', '', 'no', ''],
-  ['Pizzas', 'Napolitana', 'Con tomate fresco y ajo', '10800', 'unidad', 'Chica:8500|Grande:10800', 'si', ''],
+  ['Pizzas', 'Napolitana', 'Con tomate fresco y ajo', '10800', 'unidad', '', 'si', ''],
   ['Fiambres', 'Jamón cocido', 'Por peso', '', 'peso', '100g:2500|250g:6000|1kg:22000', 'no', ''],
 ];
 

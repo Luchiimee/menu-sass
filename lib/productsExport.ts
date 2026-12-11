@@ -73,7 +73,8 @@ export function exportProductsCsv(products: readonly ExportProduct[], categories
       String(p.description ?? ''),
       price,
       tipo,
-      exportVariations(p.variations),
+      // Variaciones solo en productos por peso (en unidad el panel no las muestra ni las usa)
+      tipo === 'peso' ? exportVariations(p.variations) : '',
       p.es_destacado === true ? 'si' : 'no',
       String(p.image_url ?? ''),
     ];

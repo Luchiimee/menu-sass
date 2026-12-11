@@ -24,11 +24,11 @@ const P = (over) => ({
 
 const PRODUCTS = [
   P({ name: 'Muzzarella', description: 'Salsa, queso y aceitunas', price: 9500 }),
-  P({ name: 'Napolitana', description: 'Con "tomate" fresco; y ajo', price: 10800, es_destacado: true, variations: [{ label: 'Chica', price: '8500' }, { label: 'Grande', price: '10800' }] }),
+  P({ name: 'Napolitana', description: 'Con "tomate" fresco; y ajo', price: 10800, sale_type: 'peso', es_destacado: true, variations: [{ label: 'Chica', price: '8500' }, { label: 'Grande', price: '10800' }] }),
   P({ name: 'Jamón cocido', description: 'Por peso', price: 0, sale_type: 'peso', category_id: 'c3', variations: [{ label: '100g', price: '2500' }, { label: '1kg', price: '22000' }] }),
   P({ name: 'Gaseosa 1.5 L', description: 'Línea 2\nsegunda línea', price: 3200.5, category_id: 'c2', image_url: 'https://example.com/img/gaseosa.png?x=1' }),
   P({ name: '=SUMA(1;1)', description: '+54 11 5555', price: 1000, category_id: 'c2' }),
-  P({ name: '-Combo', description: '@casa', price: 1, category_id: 'c2', variations: [{ label: '=raro', price: '5' }] }),
+  P({ name: '-Combo', description: '@casa', price: 1, sale_type: 'peso', category_id: 'c2', variations: [{ label: '=raro', price: '5' }] }),
   P({ name: "'Comilla normal", description: "'hola", price: 50, category_id: 'c2' }),
   P({ name: 'Sin categoría', description: '', price: 700, category_id: null }),
   P({ name: 'Ñandú', description: 'acentos áéíóú', price: 99.99, category_id: 'c2' }),
@@ -78,7 +78,8 @@ console.log('valores');
   check('destacado si/no', by('Napolitana').destacado === 'si' && by('Muzzarella').destacado === 'no');
   check('comillas, ; y saltos de línea se escapan', by('Napolitana').descripcion === 'Con "tomate" fresco; y ajo' && by('Gaseosa 1.5 L').descripcion === 'Línea 2\nsegunda línea');
   check('imagen_url se exporta', by('Gaseosa 1.5 L').imagen_url === 'https://example.com/img/gaseosa.png?x=1');
-  check('"|" en una etiqueta pasa a "/"', exportProductsCsv([P({ variations: [{ label: 'a|b', price: '5' }] })], CATS).includes('a/b:5'));
+  check('"|" en una etiqueta pasa a "/"', exportProductsCsv([P({ sale_type: 'peso', variations: [{ label: 'a|b', price: '5' }] })], CATS).includes('a/b:5'));
+  check('en unidad las variaciones no se exportan', !exportProductsCsv([P({ name: 'U', variations: [{ label: 'Chica', price: '1' }] })], CATS).includes('Chica'));
   check('variaciones inválidas o nulas se ignoran sin romper', exportProductsCsv([P({ variations: null }), P({ name: 'Y', variations: [{ label: '', price: '1' }, null, { label: 'ok' }] })], CATS).split('\r\n').length === 4);
   check('precio como string de la base ("1500.00")', parseCsv(exportProductsCsv([P({ price: '1500.00' })], CATS))[0].precio === '1500');
 }

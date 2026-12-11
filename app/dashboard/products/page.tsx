@@ -795,7 +795,7 @@ const maxProds = maxProductsForPlan(currentPlan);
 
                                     <td className="px-6 py-4">
                                         <p className="font-black text-fresco whitespace-nowrap text-xs bg-[#F0FAF6] px-2 py-1 rounded-lg w-fit">
-                                            {p.variations && p.variations.length > 0
+                                            {p.sale_type === 'peso' && p.variations && p.variations.length > 0
                                                 ? `$ ${p.variations.find((v: any) => v.label.toUpperCase() === '1KG')?.price || p.variations[0].price}`
                                                 : `$ ${p.price || 0}`}
                                         </p>
@@ -901,7 +901,7 @@ const maxProds = maxProductsForPlan(currentPlan);
                             <div className="p-3">
                                 <p className="font-bold text-sm truncate uppercase text-slate-800">{p.name}</p>
                                 <p className="font-black text-fresco text-sm mt-1">
-                                    {p.variations && p.variations.length > 0
+                                    {p.sale_type === 'peso' && p.variations && p.variations.length > 0
                                         ? `$ ${p.variations.find((v: any) => v.label.toUpperCase() === '1KG')?.price || p.variations[0].price}`
                                         : `$ ${p.price || 0}`}
                                 </p>

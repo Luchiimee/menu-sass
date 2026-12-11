@@ -83,15 +83,15 @@ console.log('tipo_venta y variaciones');
   const v = one({ tipo_venta: 'peso', precio: '', variaciones: '100g:1500|1kg:12000' });
   check('peso con variaciones: ok', v.status === 'ok');
   check('variaciones parseadas como el panel (label + precio string)', JSON.stringify(v.row.variaciones) === '[{"label":"100g","price":"1500"},{"label":"1kg","price":"12000"}]');
-  check('variaciones con precio decimal', one({ variaciones: 'Chica:8.500,50' }).row.variaciones[0].price === '8500.5');
-  check('unidad con variaciones: ok', one({ variaciones: 'Chica:8500|Grande:10800' }).status === 'ok');
-  check('variación sin precio: error', one({ variaciones: 'Chica' }).status === 'error');
-  check('variación con precio inválido: error', one({ variaciones: 'Chica:abc' }).status === 'error');
-  check('variación repetida: error', one({ variaciones: 'Chica:1|chica:2' }).status === 'error');
-  check('más de 20 variaciones: error', one({ variaciones: Array.from({ length: 21 }, (_, i) => `v${i}:1`).join('|') }).status === 'error');
-  check('etiqueta larga: error', one({ variaciones: `${'a'.repeat(51)}:1` }).status === 'error');
-  check('etiqueta con fórmula: se guarda tal cual y avisa', one({ variaciones: '=SUMA(1):100' }).row.variaciones[0].label === '=SUMA(1)' && one({ variaciones: '=SUMA(1):100' }).warnings.length === 1);
-  check('etiqueta con dos puntos usa el último', one({ variaciones: 'Combo 2:1:500' }).row.variaciones[0].label === 'Combo 2:1');
+  check('variaciones con precio decimal', one({ tipo_venta: 'peso', precio: '', variaciones: 'Chica:8.500,50' }).row.variaciones[0].price === '8500.5');
+  check('unidad con variaciones: error (el panel solo las tiene en peso)', one({ variaciones: 'Chica:8500|Grande:10800' }).status === 'error');
+  check('variación sin precio: error', one({ tipo_venta: 'peso', precio: '', variaciones: 'Chica' }).status === 'error');
+  check('variación con precio inválido: error', one({ tipo_venta: 'peso', precio: '', variaciones: 'Chica:abc' }).status === 'error');
+  check('variación repetida: error', one({ tipo_venta: 'peso', precio: '', variaciones: 'Chica:1|chica:2' }).status === 'error');
+  check('más de 20 variaciones: error', one({ tipo_venta: 'peso', precio: '', variaciones: Array.from({ length: 21 }, (_, i) => `v${i}:1`).join('|') }).status === 'error');
+  check('etiqueta larga: error', one({ tipo_venta: 'peso', precio: '', variaciones: `${'a'.repeat(51)}:1` }).status === 'error');
+  check('etiqueta con fórmula: se guarda tal cual y avisa', one({ tipo_venta: 'peso', precio: '', variaciones: '=SUMA(1):100' }).row.variaciones[0].label === '=SUMA(1)' && one({ tipo_venta: 'peso', precio: '', variaciones: '=SUMA(1):100' }).warnings.length === 1);
+  check('etiqueta con dos puntos usa el último', one({ tipo_venta: 'peso', precio: '', variaciones: 'Combo 2:1:500' }).row.variaciones[0].label === 'Combo 2:1');
 }
 
 console.log('destacado e imagen');
