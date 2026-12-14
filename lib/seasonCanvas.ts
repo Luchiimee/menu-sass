@@ -72,6 +72,63 @@ function drawBat(ctx: CanvasRenderingContext2D, x: number, y: number, s: number,
   ctx.restore();
 }
 
+// Copa de champagne con la base en (x, y), de alto h, inclinada `tilt` radianes. Líquido dorado con burbujas.
+function drawGlass(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, tilt: number, t: number, seed: number) {
+  const w = h * 0.38;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  const bowl = new Path2D();
+  bowl.moveTo(0, -h * 0.42);
+  bowl.bezierCurveTo(-w * 0.62, -h * 0.47, -w * 0.58, -h * 0.82, -w / 2, -h);
+  bowl.lineTo(w / 2, -h);
+  bowl.bezierCurveTo(w * 0.58, -h * 0.82, w * 0.62, -h * 0.47, 0, -h * 0.42);
+  bowl.closePath();
+  // vidrio
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fill(bowl);
+  // champagne (hasta un poco debajo del borde) con burbujas que suben
+  ctx.save();
+  ctx.clip(bowl);
+  const g = ctx.createLinearGradient(0, -h, 0, -h * 0.42);
+  g.addColorStop(0, '#FBE08A');
+  g.addColorStop(1, '#E9A93A');
+  ctx.fillStyle = g;
+  ctx.fillRect(-w, -h * 0.86, w * 2, h * 0.5);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let i = 0; i < 6; i++) {
+    const bx = Math.sin(seed * 7 + i * 2.1) * w * 0.22;
+    const by = -h * 0.45 - ((t * 0.35 + i / 6 + seed) % 1) * h * 0.4;
+    ctx.beginPath();
+    ctx.arc(bx, by, 1.1 + (i % 3) * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // contorno, brillo, tallo y base
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(90,90,100,0.75)';
+  ctx.stroke(bowl);
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.3, -h * 0.93);
+  ctx.quadraticCurveTo(-w * 0.38, -h * 0.72, -w * 0.18, -h * 0.55);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(90,90,100,0.75)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -h * 0.42);
+  ctx.lineTo(0, -h * 0.04);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.beginPath();
+  ctx.ellipse(0, -h * 0.025, h * 0.17, h * 0.035, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.restore();
+}
+
 // Arranca la animación en el canvas y devuelve la función para cortarla antes de tiempo.
 export function playSeason(canvas: HTMLCanvasElement, theme: SeasonTheme): () => void {
   const ctx = canvas.getContext('2d');
@@ -115,7 +172,7 @@ export function playSeason(canvas: HTMLCanvasElement, theme: SeasonTheme): () =>
         });
       }
     }
-    for (const [fx, fy, delay, color] of [[0.3, 0.22, 0.5, '#FDE047'], [0.72, 0.16, 1.4, '#F472B6'], [0.5, 0.3, 2.3, '#FBBF24']] as const) {
+    for (const [fx, fy, delay, color] of [[0.3, 0.22, 0.5, '#FDE047'], [0.72, 0.16, 1.4, '#F472B6'], [0.5, 0.1, 2.3, '#FBBF24']] as const) {
       for (let i = 0; i < 48; i++) {
         const a = (i / 48) * Math.PI * 2 + r(-0.05, 0.05);
         const v = r(90, 190);
@@ -198,6 +255,40 @@ export function playSeason(canvas: HTMLCanvasElement, theme: SeasonTheme): () =>
         ctx.arc(s.x, s.y, 1.2 + k * 1.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = t > dur - 1 ? Math.max(0, dur - t) : 1;
+      }
+    }
+
+    if (theme === 'anionuevo') {
+      // Dos copas que entran desde los costados, chocan arriba al centro (con destellos) y se quedan hasta el final
+      const gh = Math.max(70, Math.min(110, W * 0.22));
+      const cx = W / 2, cy = H * 0.42;
+      // Separación de las bases para que se toquen solo los bordes de arriba (copas inclinadas hacia el centro)
+      const gap = gh * 0.5;
+      const tIn = 1.0;
+      const k = Math.min(1, t / tIn);
+      const ease = 1 - Math.pow(1 - k, 3);
+      const bump = t > tIn ? Math.sin((t - tIn) * 18) * Math.exp(-(t - tIn) * 5) * 0.12 : 0;
+      const lx = -gh + (cx - gap + gh) * ease;
+      const rx = W + gh - (W + gh - (cx + gap)) * ease;
+      drawGlass(ctx, lx, cy, gh, 0.32 - bump, t, 0.13);
+      drawGlass(ctx, rx, cy, gh, -0.32 + bump, t, 0.57);
+      if (t > tIn && t < tIn + 0.7) {
+        const p = (t - tIn) / 0.7;
+        const sx = cx, sy = cy - gh * 0.98;
+        ctx.save();
+        ctx.globalAlpha *= 1 - p;
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          const r1 = 6 + p * 14, r2 = 12 + p * 26;
+          ctx.beginPath();
+          ctx.moveTo(sx + Math.cos(a) * r1, sy + Math.sin(a) * r1);
+          ctx.lineTo(sx + Math.cos(a) * r2, sy + Math.sin(a) * r2);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
 
