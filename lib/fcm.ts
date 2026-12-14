@@ -82,19 +82,18 @@ export async function sendFcm(
         body: JSON.stringify({
           message: {
             token,
-            notification: { title: data.title ?? 'Nuevo pedido', body: data.body ?? '' },
+            // Avisos de Snappy: solo datos, así la app arma la notificación siempre (logo, color e imagen), también
+            // con la app cerrada. Los pedidos llevan además el bloque notification para que el sistema los muestre igual.
+            ...(novedades ? {} : { notification: { title: data.title ?? 'Nuevo pedido', body: data.body ?? '' } }),
             data,
             android: novedades
-              ? {
-                  priority: 'NORMAL',
-                  ttl: '86400s',
-                  notification: { channel_id: 'novedades', notification_priority: 'PRIORITY_DEFAULT', visibility: 'PUBLIC' },
-                }
+              ? { priority: 'HIGH', ttl: '86400s' }
               : {
                   priority: 'HIGH',
                   ttl: '600s',
                   notification: {
                     channel_id: 'pedidos',
+                    color: '#1BB179',
                     sound: 'default',
                     notification_priority: 'PRIORITY_HIGH',
                     visibility: 'PUBLIC',

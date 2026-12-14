@@ -33,7 +33,7 @@ const labelOf = (list: readonly { id: string; label: string }[], id: string | nu
   list.find((x) => x.id === (id ?? ""))?.label ?? id ?? "—";
 
 type Announcement = {
-  id: string; title: string; body: string; audience: string; screen: string | null;
+  id: string; title: string; body: string; audience: string; screen: string | null; image_url: string | null;
   restaurants: number; devices: number; delivered: number; created_at: string;
 };
 
@@ -43,6 +43,22 @@ export default function AvisosPage() {
   const [body, setBody] = useState("");
   const [audience, setAudience] = useState<string>("all");
   const [screen, setScreen] = useState<string>("");
+  const [image, setImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!image) { setImagePreview(null); return; }
+    const url = URL.createObjectURL(image);
+    setImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+
+  function pickImage(f: File | null) {
+    if (!f) { setImage(null); return; }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) { toast.error("La imagen tiene que ser JPG, PNG o WEBP"); return; }
+    if (f.size > 1024 * 1024) { toast.error("La imagen pesa más de 1 MB"); return; }
+    setImage(f);
+  }
   const [preview, setPreview] = useState<{ restaurants: number; devices: number } | null>(null);
   const [history, setHistory] = useState<Announcement[]>([]);
   const [confirming, setConfirming] = useState(false);
@@ -68,15 +84,17 @@ export default function AvisosPage() {
   async function send() {
     setSending(true);
     try {
-      const res = await fetchKeepingSession(supabase, "/api/admin/announcements", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: title.trim(), body: body.trim(), audience, screen: screen || null }),
-      });
+      const fd = new FormData();
+      fd.set("title", title.trim());
+      fd.set("body", body.trim());
+      fd.set("audience", audience);
+      if (screen) fd.set("screen", screen);
+      if (image) fd.set("image", image);
+      const res = await fetchKeepingSession(supabase, "/api/admin/announcements", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "No se pudo mandar");
       toast.success(`Enviado a ${json.restaurants} local${json.restaurants === 1 ? "" : "es"} (${json.delivered}/${json.devices} celulares)`);
-      setTitle(""); setBody(""); setScreen(""); setConfirming(false);
+      setTitle(""); setBody(""); setScreen(""); setImage(null); setConfirming(false);
       void load(audience);
     } catch (e) {
       toast.error((e as Error).message);
@@ -130,15 +148,34 @@ export default function AvisosPage() {
           </div>
         </div>
 
-        {/* Vista previa aproximada de cómo se ve en el celular */}
+        <div>
+          <label className="text-[11px] font-black uppercase text-gray-500">Imagen (opcional)</label>
+          <p className="text-[10px] text-gray-400">Se ve al desplegar la notificación. Ideal horizontal 2:1 (ej. 1000×500), JPG/PNG/WEBP, hasta 1 MB.</p>
+          {image ? (
+            <div className="mt-2 flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {imagePreview && <img src={imagePreview} alt="" className="h-16 w-32 rounded-xl object-cover border" />}
+              <button type="button" onClick={() => setImage(null)} className="rounded-2xl border px-3 py-1.5 text-xs font-bold">Quitar</button>
+            </div>
+          ) : (
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => pickImage(e.target.files?.[0] ?? null)}
+              className="mt-2 block text-xs file:mr-3 file:rounded-xl file:border-0 file:bg-gray-900 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white" />
+          )}
+        </div>
+
+        {/* Vista previa aproximada de cómo se ve en el celular (Android): logo de Snappy a la derecha */}
         <div className="rounded-2xl bg-gray-100 p-3">
           <div className="rounded-xl bg-white shadow-sm p-3 flex gap-3">
-            <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center text-xs font-black shrink-0">S</div>
-            <div className="min-w-0">
-              <p className="text-[11px] text-gray-400">Snappy · Novedades y consejos</p>
+            <div className="h-6 w-6 rounded-full bg-[#1BB179] text-white flex items-center justify-center text-[11px] font-black shrink-0">⚡</div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] text-[#1BB179] font-bold">Snappy · Novedades y consejos</p>
               <p className="text-sm font-bold text-gray-900 truncate">{title || "Título del aviso"}</p>
               <p className="text-xs text-gray-600 whitespace-pre-line">{body || "Mensaje del aviso"}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {imagePreview && <img src={imagePreview} alt="" className="mt-2 w-full aspect-[2/1] rounded-lg object-cover" />}
             </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-full shrink-0" />
           </div>
         </div>
 
@@ -176,6 +213,8 @@ export default function AvisosPage() {
                 <p className="text-[10px] text-gray-400 shrink-0">{new Date(h.created_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}</p>
               </div>
               <p className="text-xs text-gray-600 mt-1">{h.body}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {h.image_url && <img src={h.image_url} alt="" className="mt-2 h-16 w-32 rounded-lg object-cover border" />}
               <p className="text-[10px] text-gray-400 mt-2">
                 {labelOf(AUDIENCES, h.audience)} · abre {labelOf(SCREENS, h.screen)} · {h.restaurants} locales · {h.delivered}/{h.devices} celulares
               </p>
