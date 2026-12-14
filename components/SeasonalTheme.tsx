@@ -2,20 +2,14 @@
 
 // Temática por fecha (lib/season): una animación corta al entrar (nieve, confeti, murciélagos) que después se va, y
 // adornos chicos que quedan en las esquinas de arriba. Nunca intercepta toques (pointer-events: none) y no tapa el
-// carrito ni los botones de pedir (todo va arriba). Sin librerías.
+// carrito ni los botones de pedir (todo va arriba). Sin librerías: la animación se dibuja en un canvas (lib/seasonCanvas).
 //   contained: dentro de un contenedor (vista previa del panel) en vez de toda la pantalla.
 //   replayKey: al cambiar, vuelve a mostrar la animación (botón "Ver animación" del panel).
 // La animación se muestra una vez por visita (sessionStorage) y nunca si el celular pide "reducir movimiento".
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SeasonTheme } from '@/lib/season';
-
-const DURATION_MS = 5200;
-
-function rand(seed: number) {
-  const x = Math.sin(seed * 9301 + 49297) * 233280;
-  return x - Math.floor(x);
-}
+import { playSeason, SEASON_DURATION_S } from '@/lib/seasonCanvas';
 
 export default function SeasonalTheme({ theme, contained = false, replayKey = 0, alwaysPlay = false }: {
   theme: SeasonTheme;
@@ -34,64 +28,30 @@ export default function SeasonalTheme({ theme, contained = false, replayKey = 0,
       try { if (sessionStorage.getItem(key) === '1') return; sessionStorage.setItem(key, '1'); } catch { /* sin storage */ }
     }
     setPlaying(true);
-    const t = setTimeout(() => setPlaying(false), DURATION_MS);
+    const t = setTimeout(() => setPlaying(false), SEASON_DURATION_S[theme] * 1000 + 100);
     return () => clearTimeout(t);
   }, [theme, replayKey, alwaysPlay]);
 
-  const particles = useMemo(() => {
-    const n = theme === 'halloween' ? 9 : 42;
-    return Array.from({ length: n }, (_, i) => ({
-      left: rand(i + 1) * 100,
-      delay: rand(i + 50) * (theme === 'halloween' ? 2.2 : 2.6),
-      dur: 2.6 + rand(i + 99) * 2.2,
-      size: theme === 'navidad' ? 4 + rand(i + 7) * 8 : theme === 'anionuevo' ? 6 + rand(i + 7) * 6 : 22 + rand(i + 7) * 16,
-      hue: Math.floor(rand(i + 3) * 6),
-      top: 10 + rand(i + 21) * 60,
-      sway: (rand(i + 13) - 0.5) * 60,
-    }));
-  }, [theme]);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!playing || !canvasRef.current) return;
+    return playSeason(canvasRef.current, theme);
+  }, [playing, theme]);
+
 
   const pos = contained ? 'absolute' : 'fixed';
-  const confetti = ['#F43F5E', '#F59E0B', '#10B981', '#3B82F6', '#A855F7', '#FDE047'];
 
   return (
     // En la vista previa del panel arranca debajo de la barra de estado del celular dibujado
     <div aria-hidden="true" className={`${pos} inset-x-0 bottom-0 pointer-events-none overflow-hidden`} style={{ zIndex: 45, top: contained ? 30 : 0 }}>
       <style>{`
-        @keyframes snappy-fall { 0% { transform: translate3d(0,-10vh,0) rotate(0deg); opacity: 0 } 10% { opacity: 1 } 100% { transform: translate3d(var(--sway),110vh,0) rotate(360deg); opacity: .9 } }
-        @keyframes snappy-fall-c { 0% { top: -5%; transform: translateX(0) rotate(0deg); opacity: 0 } 10% { opacity: 1 } 100% { top: 105%; transform: translateX(var(--sway)) rotate(540deg); opacity: .9 } }
-        @keyframes snappy-bat { 0% { left: -15%; transform: translateY(0) scaleY(1) } 25% { transform: translateY(-30px) scaleY(.6) } 50% { transform: translateY(20px) scaleY(1) } 75% { transform: translateY(-20px) scaleY(.6) } 100% { left: 115%; transform: translateY(0) scaleY(1) } }
-        @keyframes snappy-fadeout { 0%, 80% { opacity: 1 } 100% { opacity: 0 } }
         @keyframes snappy-twinkle { 0%, 100% { opacity: .35; transform: scale(.85) } 50% { opacity: 1; transform: scale(1.1) } }
         @keyframes snappy-swing { 0%, 100% { transform: rotate(-6deg) } 50% { transform: rotate(6deg) } }
         @keyframes snappy-spider { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(6px) } }
       `}</style>
 
       {/* 1) Animación de entrada */}
-      {playing && (
-        <div className="absolute inset-0" style={{ animation: `snappy-fadeout ${DURATION_MS}ms linear forwards` }}>
-          {theme === 'halloween'
-            ? particles.map((p, i) => (
-                <span key={i} className="absolute" style={{ top: `${p.top}%`, left: '-15%', fontSize: p.size, animation: `snappy-bat ${p.dur + 1}s ease-in-out ${p.delay}s both`, filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.3))' }}>🦇</span>
-              ))
-            : particles.map((p, i) => (
-                <span
-                  key={i}
-                  className="absolute top-0"
-                  style={{
-                    left: `${p.left}%`,
-                    width: p.size,
-                    height: theme === 'anionuevo' ? p.size * 0.45 : p.size,
-                    borderRadius: theme === 'navidad' ? '9999px' : 2,
-                    backgroundColor: theme === 'navidad' ? '#ffffff' : confetti[p.hue],
-                    boxShadow: theme === 'navidad' ? '0 0 4px rgba(255,255,255,.9), 0 0 1px rgba(0,0,0,.25)' : undefined,
-                    ['--sway' as any]: `${p.sway}px`,
-                    animation: `${contained ? 'snappy-fall-c' : 'snappy-fall'} ${p.dur}s linear ${p.delay}s both`,
-                  }}
-                />
-              ))}
-        </div>
-      )}
+      {playing && <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />}
 
       {/* 2) Adornos que quedan: una franja finita arriba de todo (no tapa botones ni textos) */}
       {theme === 'navidad' && (
