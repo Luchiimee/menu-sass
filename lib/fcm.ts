@@ -58,10 +58,14 @@ async function getAccessToken(sa: ServiceAccount): Promise<string> {
 // Manda a cada token un mensaje con notificación (lo muestra el sistema, llega al instante aunque la app esté
 // cerrada o el celu bloqueado) más los datos (la app los usa si está abierta en pantalla).
 // Devuelve cuántos salieron y qué tokens ya no sirven (celu desinstalado o token vencido) para limpiarlos.
+// opts.channel: 'pedidos' (por defecto: prioridad alta, suena aunque el celu esté bloqueado) o 'novedades' (avisos
+// de Snappy a los dueños: prioridad normal y su propio canal en la app, que el dueño puede silenciar aparte).
 export async function sendFcm(
   tokens: string[],
-  data: Record<string, string>
+  data: Record<string, string>,
+  opts: { channel?: 'pedidos' | 'novedades' } = {}
 ): Promise<{ sent: number; invalid: string[]; skipped?: boolean }> {
+  const novedades = opts.channel === 'novedades';
   const sa = loadServiceAccount();
   if (!sa || tokens.length === 0) return { sent: 0, invalid: [], skipped: !sa };
 
@@ -80,16 +84,22 @@ export async function sendFcm(
             token,
             notification: { title: data.title ?? 'Nuevo pedido', body: data.body ?? '' },
             data,
-            android: {
-              priority: 'HIGH',
-              ttl: '600s',
-              notification: {
-                channel_id: 'pedidos',
-                sound: 'default',
-                notification_priority: 'PRIORITY_HIGH',
-                visibility: 'PUBLIC',
-              },
-            },
+            android: novedades
+              ? {
+                  priority: 'NORMAL',
+                  ttl: '86400s',
+                  notification: { channel_id: 'novedades', notification_priority: 'PRIORITY_DEFAULT', visibility: 'PUBLIC' },
+                }
+              : {
+                  priority: 'HIGH',
+                  ttl: '600s',
+                  notification: {
+                    channel_id: 'pedidos',
+                    sound: 'default',
+                    notification_priority: 'PRIORITY_HIGH',
+                    visibility: 'PUBLIC',
+                  },
+                },
           },
         }),
       });

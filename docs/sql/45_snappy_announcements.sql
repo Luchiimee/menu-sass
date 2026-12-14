@@ -1,0 +1,15 @@
+-- Avisos de Snappy a los dueños (SuperAdmin → Avisos): historial de lo que se mandó.
+-- Solo lo lee y escribe el servidor con service role (RLS activo y sin políticas: nadie más la ve).
+create table if not exists public.snappy_announcements (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(btrim(title)) between 1 and 65),
+  body text not null check (char_length(btrim(body)) between 1 and 240),
+  audience text not null default 'all' check (audience in ('all', 'trialing', 'light', 'go', 'plus')),
+  screen text check (screen in ('pagos', 'personalizar', 'productos', 'plan', 'reservas')),
+  restaurants int not null default 0,  -- locales alcanzados (con al menos un celular con la app)
+  devices int not null default 0,      -- celulares a los que se mandó
+  delivered int not null default 0,    -- envíos que Firebase aceptó
+  created_by text,
+  created_at timestamptz not null default now()
+);
+alter table public.snappy_announcements enable row level security;

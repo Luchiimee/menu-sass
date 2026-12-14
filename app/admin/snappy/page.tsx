@@ -204,6 +204,8 @@ export default function AdminSnappyPage() {
             <p className="text-[8px] text-gray-400 font-black uppercase tracking-[0.2em] mt-1">BI & Analytics</p>
           </div>
         </div>
+        <div className="flex items-center gap-2 w-full lg:w-auto">
+        <Link href="/admin/snappy/avisos" className="shrink-0 rounded-2xl bg-gray-900 text-white px-4 py-3 text-[11px] font-black uppercase shadow-sm">Avisos</Link>
         <div className="relative w-full lg:w-[350px]">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16}/>
           <input
@@ -212,6 +214,7 @@ export default function AdminSnappyPage() {
             className="w-full bg-white p-3 pl-12 rounded-2xl shadow-sm text-xs outline-none border border-gray-100"
             onChange={(e) => setSearch(e.target.value)}
           />
+        </div>
         </div>
       </div>
 
