@@ -21,7 +21,8 @@ const AUDIENCES = [
 
 const SCREENS = [
   { id: "", label: "Inicio de la app" },
-  { id: "pagos", label: "Pagos y descuentos" },
+  { id: "cupones", label: "Cupones de descuento" },
+  { id: "pagos", label: "Pagos y delivery" },
   { id: "personalizar", label: "Personalizar" },
   { id: "productos", label: "Catálogo" },
   { id: "reservas", label: "Reservas" },

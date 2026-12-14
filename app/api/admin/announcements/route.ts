@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const AUDIENCES = ['all', 'trialing', 'light', 'go', 'plus'] as const;
-const SCREENS = ['pagos', 'personalizar', 'productos', 'plan', 'reservas'] as const;
+const SCREENS = ['cupones', 'pagos', 'personalizar', 'productos', 'plan', 'reservas'] as const;
 type Audience = (typeof AUDIENCES)[number];
 // Locales a los que se les manda: los que siguen usando Snappy (no los cancelados ni pausados)
 const LIVE_STATUSES = ['active', 'authorized', 'trialing', 'past_due'];

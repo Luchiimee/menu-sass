@@ -5,7 +5,7 @@ create table if not exists public.snappy_announcements (
   title text not null check (char_length(btrim(title)) between 1 and 65),
   body text not null check (char_length(btrim(body)) between 1 and 240),
   audience text not null default 'all' check (audience in ('all', 'trialing', 'light', 'go', 'plus')),
-  screen text check (screen in ('pagos', 'personalizar', 'productos', 'plan', 'reservas')),
+  screen text check (screen in ('cupones', 'pagos', 'personalizar', 'productos', 'plan', 'reservas')),
   restaurants int not null default 0,  -- locales alcanzados (con al menos un celular con la app)
   devices int not null default 0,      -- celulares a los que se mandó
   delivered int not null default 0,    -- envíos que Firebase aceptó
