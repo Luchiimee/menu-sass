@@ -11,13 +11,16 @@ import { toast } from "sonner";
 import { ADMIN_EMAILS } from "@/lib/access";
 import { createBrowserClient } from "@supabase/ssr";
 import { useKeepSession, fetchKeepingSession } from "@/lib/keepSession";
-import { isTrialBlockingHasCard } from "@/lib/trial";
-import { trialBaseDate } from "@/lib/trialBase";
+import { classifyUser, adminMetrics, type UserStatus, PRECIO_PLUS, PRECIO_GO, PRECIO_LIGHT } from "@/lib/adminMetrics";
 
-// 💰 PRECIOS ACTUALIZADOS (Mayo 2026)
-const PRECIO_PLUS = 27000;
-const PRECIO_GO = 16900;
-const PRECIO_LIGHT = 10000;
+// Colores e íconos de cada situación (la regla está en lib/adminMetrics.ts)
+const STATUS_STYLE: Record<UserStatus, { color: string; icon: typeof Clock }> = {
+  pagando: { color: "bg-emerald-500 text-white", icon: CreditCard },
+  pago_cortado: { color: "bg-orange-100 text-orange-700", icon: AlertTriangle },
+  trial_vencido: { color: "bg-red-100 text-red-700", icon: Clock },
+  abandono: { color: "bg-gray-200 text-gray-600", icon: Ghost },
+  activo: { color: "bg-emerald-50 text-emerald-700", icon: Clock },
+};
 
 // Cuentas admin excluidas de las métricas de MRR/suscriptores (no son clientes reales)
 const EMAILS_EXCLUIDOS = ADMIN_EMAILS;
@@ -100,26 +103,10 @@ export default function AdminSnappyPage() {
 
       const merged = ((body.rows ?? []) as { profile: any; restaurant: any }[]).map(({ profile: p, restaurant: r }) => {
         
-        const diffDays = Math.floor((new Date().getTime() - new Date(p.created_at).getTime()) / (1000 * 3600 * 24));
-        let statusTag = { text: "Activo", color: "bg-emerald-50 text-emerald-700", icon: Clock };
-        let abandonmentReason = "";
-
-        if (r?.subscription_status === 'authorized') {
-          statusTag = { text: "Pagando", color: "bg-emerald-500 text-white", icon: CreditCard };
-        } else if (r?.subscription_status === 'cancelled' || r?.subscription_status === 'paused') {
-          statusTag = { text: "Pago Cortado", color: "bg-orange-100 text-orange-700", icon: AlertTriangle };
-          abandonmentReason = "Dejó de pagar";
-        } else if (isTrialBlockingHasCard({ status: r?.subscription_status, createdAt: trialBaseDate(p.created_at, r?.created_at), hasCard: !!r?.has_card, trialEndsAt: r?.trial_ends_at, now: new Date() })) {
-          statusTag = { text: "Trial Vencido", color: "bg-red-100 text-red-700", icon: Clock };
-          abandonmentReason = "No configuró pago";
-        } else if (!r?.slug || r?.slug.includes('mi-local')) {
-          if (diffDays >= 2) {
-            statusTag = { text: "Abandono Inicial", color: "bg-gray-200 text-gray-600", icon: Ghost };
-            abandonmentReason = "Link por defecto";
-          }
-        }
-
-        return { profile: p, restaurant: r || null, statusTag, abandonmentReason, diffDays };
+        // Situación de cada usuario: misma regla que la app (lib/adminMetrics.ts)
+        const c = classifyUser(p, r);
+        const statusTag = { text: c.label, ...STATUS_STYLE[c.status] };
+        return { profile: p, restaurant: r || null, status: c.status, statusTag, abandonmentReason: c.reason, diffDays: c.diffDays };
       });
       setData(merged);
     } catch (e) {
@@ -152,18 +139,13 @@ export default function AdminSnappyPage() {
     }
   };
 
-  const realData = data.filter(d => !EMAILS_EXCLUIDOS.includes(d.profile.email?.toLowerCase().trim()));
-  const suscriptores = realData.filter(d => d.restaurant?.subscription_status === 'authorized');
-  const mrr = suscriptores.reduce((acc, curr) => {
-    const plan = curr.restaurant?.subscription_plan;
-    if (plan === 'plus') return acc + PRECIO_PLUS;
-    if (plan === 'go') return acc + PRECIO_GO;
-    if (plan === 'light') return acc + PRECIO_LIGHT;
-    return acc;
-  }, 0);
-
-  const conversionRate = realData.length > 0 ? ((suscriptores.length / realData.length) * 100).toFixed(1) : "0";
-  const ghostUsers = realData.filter(d => d.statusTag.text === "Abandono Inicial" || d.statusTag.text === "Trial Vencido");
+  // Métricas: misma cuenta que la app (lib/adminMetrics.ts)
+  const m = adminMetrics(data);
+  const mrr = m.mrr;
+  const suscriptores = { length: m.paying };
+  const conversionRate = m.conversion.toFixed(1);
+  const ghostUsers = { length: m.ghosts };
+  const realData = { length: m.real };
 
   const filtered = data.filter(d => 
     d.profile.first_name?.toLowerCase().includes(search.toLowerCase()) || 

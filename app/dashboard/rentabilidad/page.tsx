@@ -9,20 +9,8 @@ import {
   Loader2, TrendingUp, X, Calendar as CalendarIcon,
   AlertCircle, Package, CheckCircle2, DollarSign, Zap,
 } from 'lucide-react';
-import { getCashShiftRange, deliveryCollected } from '@/lib/cashUtils';
-import { orderDisplayTotals } from '@/lib/orderTotals';
-import { fetchAllPages } from '@/lib/fetchAllPages';
+import { rentRange, loadRentabilidad, summarizeRentabilidad } from '@/lib/rentabilidadReport';
 
-// Pedido del período con sus montos guardados (envíos cobrados y descuentos)
-type PeriodOrder = {
-  order_type: string;
-  status: string;
-  total: number | string | null;
-  delivery_cost: number | string | null;
-  discount_amount: number | string | null;
-  items: unknown;
-  shift_id: string | null;
-};
 import { hasBetaAccess } from '@/lib/access';
 
 type Period = 'today' | 'yesterday' | 'week' | 'month' | 'custom';
@@ -86,31 +74,6 @@ export default function RentabilidadPage() {
   const pct = (n: number, d: number) =>
     d === 0 ? '—' : `${Math.round((n / d) * 100)}%`;
 
-  function getRange(p: Period, closeHour: string): { start: string; end: string } {
-    const today = getARDate();
-    if (p === 'today') return getCashShiftRange(today, closeHour);
-    if (p === 'yesterday') {
-      const d = new Date(today + 'T12:00:00');
-      d.setDate(d.getDate() - 1);
-      return getCashShiftRange(d.toISOString().split('T')[0], closeHour);
-    }
-    if (p === 'week') {
-      const end = new Date(today + 'T23:59:59-03:00').toISOString();
-      const s = new Date(today + 'T12:00:00');
-      s.setDate(s.getDate() - 6);
-      return { start: new Date(s.toISOString().split('T')[0] + 'T00:00:00-03:00').toISOString(), end };
-    }
-    if (p === 'month') {
-      const end = new Date(today + 'T23:59:59-03:00').toISOString();
-      const [y, m] = today.split('-').map(Number);
-      return { start: new Date(`${y}-${String(m).padStart(2, '0')}-01T00:00:00-03:00`).toISOString(), end };
-    }
-    return {
-      start: new Date(customStart + 'T00:00:00-03:00').toISOString(),
-      end:   new Date(customEnd   + 'T23:59:59-03:00').toISOString(),
-    };
-  }
-
   const loadData = async (p: Period) => {
     setLoading(true);
     try {
@@ -135,110 +98,17 @@ export default function RentabilidadPage() {
       setIsLocked(locked);
       if (locked) return;
 
-      const { start, end } = getRange(p, closeHour);
-
-      // Ítems y pedidos del período se leen paginados (Supabase corta en 1000 filas sin avisar).
-      // Orden estable por id para que las páginas no repitan ni salteen filas.
-      const itemCostsPage = (ordered: boolean) => (from: number, to: number) => {
-        const q = supabase
-          .from('order_item_costs')
-          .select(`product_name, product_id, quantity, unit_cost_frozen, unit_price_frozen, orders!inner(created_at, status)`)
-          .eq('restaurant_id', rest.id)
-          .gte('orders.created_at', start)
-          .lte('orders.created_at', end)
-          .not('orders.status', 'in', '("pendiente","cancelado")')
-          .not('orders.shift_id', 'is', null);
-        return (ordered ? q.order('id', { ascending: true }) : q).range(from, to);
-      };
-      const fetchItemCosts = async () => {
-        const res = await fetchAllPages(itemCostsPage(true));
-        // Sin columna id (42703): se pide sin orden, como antes, pero paginado
-        if (res.error?.code === '42703') {
-          console.warn('[rentabilidad] order_item_costs sin columna id: paginando sin orden estable');
-          return fetchAllPages(itemCostsPage(false));
-        }
-        return res;
-      };
-
-      const [itemCostsRes, { data: prods }, periodOrdersDetailRes, shiftsRes, periodOrdersRes, periodOrdersWithShiftRes] = await Promise.all([
-        fetchItemCosts(),
-        supabase
-          .from('products')
-          .select('id, name, price, cost')
-          .eq('restaurant_id', rest.id)
-          .order('name', { ascending: true }),
-        // Pedidos aceptados del período con sus montos guardados: envíos cobrados (dato
-        // informativo) y descuentos. No toca order_item_costs.
-        fetchAllPages((from, to) => supabase
-          .from('orders')
-          .select('order_type, status, total, delivery_cost, discount_amount, items, shift_id')
-          .eq('restaurant_id', rest.id)
-          .gte('created_at', start)
-          .lte('created_at', end)
-          .not('status', 'in', '("pendiente","cancelado")')
-          .order('id', { ascending: true })
-          .range(from, to)),
-        // Turnos abiertos en el período (para traer los gastos)
-        supabase
-          .from('cash_shifts')
-          .select('id')
-          .eq('restaurant_id', rest.id)
-          .gte('opened_at', start)
-          .lt('opened_at', end),
-        // Pedidos aceptados del período (con o sin turno de caja)
-        supabase
-          .from('orders')
-          .select('id', { count: 'exact', head: true })
-          .eq('restaurant_id', rest.id)
-          .gte('created_at', start)
-          .lte('created_at', end)
-          .not('status', 'in', '("pendiente","cancelado")'),
-        // Los mismos, pero solo los que tienen turno de caja
-        supabase
-          .from('orders')
-          .select('id', { count: 'exact', head: true })
-          .eq('restaurant_id', rest.id)
-          .gte('created_at', start)
-          .lte('created_at', end)
-          .not('status', 'in', '("pendiente","cancelado")')
-          .not('shift_id', 'is', null),
-      ]);
-
-      if (itemCostsRes.error) console.error('[rentabilidad] error leyendo order_item_costs:', itemCostsRes.error.message);
-      if (periodOrdersDetailRes.error) console.error('[rentabilidad] error leyendo pedidos:', periodOrdersDetailRes.error.message);
-      setPartialData(itemCostsRes.truncated || periodOrdersDetailRes.truncated);
-      const rows = itemCostsRes.data;
-      const periodOrders = periodOrdersDetailRes.data as PeriodOrder[];
-      // Envíos: los pedidos de envío del período, como hasta ahora (con o sin turno)
-      setDeliveryCollectedTotal(deliveryCollected(periodOrders).total);
-      // Descuentos: solo los pedidos con turno, los mismos que forman la facturación
-      setPeriodDiscounts(
-        periodOrders
-          .filter((o) => o.shift_id != null)
-          .reduce((acc, o) => acc + (orderDisplayTotals(o)?.descuento ?? 0), 0),
-      );
-      setPeriodOrderCount(periodOrdersRes.count ?? 0);
-      setPeriodOrdersWithShiftCount(periodOrdersWithShiftRes.count ?? 0);
-
-      // Gastos de los turnos del período
-      const shiftIds = (shiftsRes.data ?? []).map((s: any) => s.id);
-      if (shiftIds.length > 0) {
-        const { data: expRows } = await supabase
-          .from('cash_expenses')
-          .select('amount')
-          .in('shift_id', shiftIds);
-        setTotalExpenses((expRows ?? []).reduce((s: number, e: any) => s + Number(e.amount), 0));
-      } else {
-        setTotalExpenses(0);
-      }
-
-      setItems((rows ?? []).map((r: any) => ({
-        product_name: r.product_name,
-        product_id: r.product_id,
-        quantity: r.quantity,
-        unit_cost_frozen: r.unit_cost_frozen,
-        unit_price_frozen: r.unit_price_frozen,
-      })));
+      const { start, end } = rentRange(p, closeHour, customStart, customEnd);
+      // Consultas y cuentas compartidas con la app Android (lib/rentabilidadReport.ts)
+      const r = await loadRentabilidad(supabase, rest.id, start, end);
+      setPartialData(r.partialData);
+      setDeliveryCollectedTotal(r.deliveryCollectedTotal);
+      setPeriodDiscounts(r.periodDiscounts);
+      setPeriodOrderCount(r.periodOrderCount);
+      setPeriodOrdersWithShiftCount(r.periodOrdersWithShiftCount);
+      setTotalExpenses(r.totalExpenses);
+      setItems(r.items);
+      const prods = r.products;
 
       const prodList = (prods ?? []) as Product[];
       setProducts(prodList);
@@ -270,25 +140,8 @@ export default function RentabilidadPage() {
     setSavingId(null);
   };
 
-  // Aggregate by product
-  const { withCost, withoutCost, summary } = useMemo(() => {
-    const map = new Map<string, { name: string; qty: number; revenue: number; cost: number; hasCost: boolean }>();
-    for (const item of items) {
-      const key = item.product_name;
-      const existing = map.get(key) ?? { name: key, qty: 0, revenue: 0, cost: 0, hasCost: item.unit_cost_frozen != null };
-      existing.qty     += item.quantity;
-      existing.revenue += item.quantity * item.unit_price_frozen;
-      if (item.unit_cost_frozen != null) { existing.cost += item.quantity * item.unit_cost_frozen; existing.hasCost = true; }
-      map.set(key, existing);
-    }
-    const all = [...map.values()].sort((a, b) => b.revenue - a.revenue);
-    const withCost    = all.filter(p => p.hasCost);
-    const withoutCost = all.filter(p => !p.hasCost);
-    const totalRevenue = all.reduce((s, p) => s + p.revenue, 0);
-    const totalCost    = withCost.reduce((s, p) => s + p.cost, 0);
-    const grossProfit  = withCost.reduce((s, p) => s + (p.revenue - p.cost), 0);
-    return { withCost, withoutCost, summary: { totalRevenue, totalCost, grossProfit } };
-  }, [items]);
+  // Agrupa por producto (misma cuenta que la app: lib/rentabilidadReport.ts)
+  const { withCost, withoutCost, summary } = useMemo(() => summarizeRentabilidad(items), [items]);
 
   // El envío no se resta: lo paga el cliente y pasa al repartidor, y la facturación ya es solo
   // de productos. Los descuentos sí, porque la facturación usa el precio de lista de los ítems.
