@@ -379,15 +379,28 @@ const handleNotificarPagoMesa = async (metodo: string) => {
         if (!couponCode) return;
         setIsValidating(true);
         setCouponError("");
-        const { data: coupon } = await supabase.from("coupons").select("*").eq("restaurant_id", restaurantId).eq("code", couponCode.toUpperCase()).eq("is_active", true).maybeSingle();
-        const now = new Date();
-        if (coupon) {
-            const startDate = new Date(coupon.starts_at);
-            const expiresDate = coupon.expires_at ? new Date(coupon.expires_at) : null;
-            if (now < startDate) { setCouponError("Este cupón aún no está activo."); setAppliedCoupon(null); }
-            else if (expiresDate && now > expiresDate) { setCouponError("Este cupón ha expirado."); setAppliedCoupon(null); }
-            else { setAppliedCoupon(coupon); setCouponError(""); }
-        } else { setCouponError("Cupón no válido."); setAppliedCoupon(null); }
+        // Se valida en el servidor: la tabla de cupones ya no es pública (nadie puede listar los códigos de un local)
+        try {
+            const res = await fetch("/api/public/coupon", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ rid: restaurantId, code: couponCode }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (res.ok && json?.ok && json.coupon) { setAppliedCoupon(json.coupon); setCouponError(""); }
+            else {
+                setAppliedCoupon(null);
+                setCouponError(
+                    res.status === 429 ? "Demasiados intentos. Probá de nuevo en unos minutos."
+                    : json?.reason === "not_started" ? "Este cupón aún no está activo."
+                    : json?.reason === "expired" ? "Este cupón ha expirado."
+                    : "Cupón no válido."
+                );
+            }
+        } catch {
+            setAppliedCoupon(null);
+            setCouponError("No se pudo validar el cupón. Revisá la conexión.");
+        }
         setIsValidating(false);
     };
 

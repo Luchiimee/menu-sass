@@ -46,11 +46,13 @@ export const RATE_LIMITS = {
   // Reservas desde el menú público (POST /api/public/reservations): crear una escribe en la base y avisa al dueño
   reservationPerIp: { limit: 10, windowSeconds: 10 * 60 },
   reservationPerRestaurant: { limit: 100, windowSeconds: 10 * 60 },
+  // Validar un cupón desde el carrito (POST /api/public/coupon): bajo, para que no se puedan probar códigos a lo bruto
+  couponPerIp: { limit: 20, windowSeconds: 10 * 60 },
   // Consultar una reserva por teléfono (POST /api/public/reservations/lookup): pocas por IP, es un dato personal
   reservationLookupPerIp: { limit: 10, windowSeconds: 10 * 60 },
 } satisfies Record<string, LimitRule>;
 
-export type LimitScope = 'checkout' | 'public' | 'quote' | 'order' | 'tablecall' | 'import' | 'neworder' | 'reservation' | 'reslookup';
+export type LimitScope = 'checkout' | 'public' | 'quote' | 'order' | 'tablecall' | 'import' | 'neworder' | 'reservation' | 'reslookup' | 'coupon';
 
 // En Vercel, x-real-ip y x-forwarded-for los pone la plataforma con la IP del cliente
 // (sobrescribe lo que mande el cliente). Se prefiere x-real-ip; si no, la primera de
