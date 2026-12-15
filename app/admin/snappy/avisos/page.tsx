@@ -34,6 +34,7 @@ const labelOf = (list: readonly { id: string; label: string }[], id: string | nu
 
 type Announcement = {
   id: string; title: string; body: string; audience: string; screen: string | null; image_url: string | null;
+  status: string; send_at: string | null; sent_at: string | null;
   restaurants: number; devices: number; delivered: number; created_at: string;
 };
 
@@ -44,6 +45,8 @@ export default function AvisosPage() {
   const [audience, setAudience] = useState<string>("all");
   const [screen, setScreen] = useState<string>("");
   const [image, setImage] = useState<File | null>(null);
+  const [scheduleOn, setScheduleOn] = useState(false);
+  const [sendAt, setSendAt] = useState(""); // datetime-local, hora del navegador (Argentina)
   const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   useEffect(() => {
@@ -79,7 +82,23 @@ export default function AvisosPage() {
 
   useEffect(() => { void load(audience); }, [audience, load]);
 
-  const canSend = title.trim().length > 0 && title.length <= 65 && body.trim().length > 0 && body.length <= 240 && (preview?.devices ?? 0) > 0;
+  const sendAtDate = scheduleOn && sendAt ? new Date(sendAt) : null;
+  const scheduleOk = !scheduleOn || (!!sendAtDate && sendAtDate.getTime() - Date.now() >= 5 * 60 * 1000);
+  const canSend = title.trim().length > 0 && title.length <= 65 && body.trim().length > 0 && body.length <= 240
+    && scheduleOk && (scheduleOn || (preview?.devices ?? 0) > 0);
+  const fmt = (iso: string) => new Date(iso).toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  async function cancelScheduled(id: string) {
+    try {
+      const res = await fetchKeepingSession(supabase, `/api/admin/announcements?id=${id}`, { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "No se pudo cancelar");
+      toast.success("Aviso cancelado");
+      void load(audience);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
 
   async function send() {
     setSending(true);
@@ -90,11 +109,13 @@ export default function AvisosPage() {
       fd.set("audience", audience);
       if (screen) fd.set("screen", screen);
       if (image) fd.set("image", image);
+      if (sendAtDate) fd.set("send_at", sendAtDate.toISOString());
       const res = await fetchKeepingSession(supabase, "/api/admin/announcements", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "No se pudo mandar");
-      toast.success(`Enviado a ${json.restaurants} local${json.restaurants === 1 ? "" : "es"} (${json.delivered}/${json.devices} celulares)`);
-      setTitle(""); setBody(""); setScreen(""); setImage(null); setConfirming(false);
+      if (json.scheduled) toast.success(`Programado para el ${fmt(json.send_at)}`);
+      else toast.success(`Enviado a ${json.restaurants} local${json.restaurants === 1 ? "" : "es"} (${json.delivered}/${json.devices} celulares)`);
+      setTitle(""); setBody(""); setScreen(""); setImage(null); setScheduleOn(false); setSendAt(""); setConfirming(false);
       void load(audience);
     } catch (e) {
       toast.error((e as Error).message);
@@ -163,6 +184,22 @@ export default function AvisosPage() {
           )}
         </div>
 
+        <div>
+          <label className="text-[11px] font-black uppercase text-gray-500">Cuándo</label>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => { setScheduleOn(false); setConfirming(false); }}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border ${!scheduleOn ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-600 border-gray-200"}`}>Ahora</button>
+            <button type="button" onClick={() => { setScheduleOn(true); setConfirming(false); }}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border ${scheduleOn ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-600 border-gray-200"}`}>Programar</button>
+            {scheduleOn && (
+              <input type="datetime-local" value={sendAt} onChange={(e) => { setSendAt(e.target.value); setConfirming(false); }}
+                className="rounded-xl border border-gray-200 p-2 text-sm outline-none" />
+            )}
+          </div>
+          {scheduleOn && <p className="text-[10px] text-gray-400 mt-1">Sale dentro de los 5 minutos de la hora elegida. Mínimo 5 minutos desde ahora, hasta 60 días.</p>}
+          {scheduleOn && sendAt && !scheduleOk && <p className="text-[10px] text-red-500 mt-1">Elegí una hora al menos 5 minutos más adelante.</p>}
+        </div>
+
         {/* Vista previa aproximada de cómo se ve en el celular (Android): logo de Snappy a la derecha */}
         <div className="rounded-2xl bg-gray-100 p-3">
           <div className="rounded-xl bg-white shadow-sm p-3 flex gap-3">
@@ -186,38 +223,47 @@ export default function AvisosPage() {
           {!confirming ? (
             <button type="button" disabled={!canSend} onClick={() => setConfirming(true)}
               className="flex items-center gap-2 rounded-2xl bg-gray-900 text-white px-5 py-2.5 text-xs font-black uppercase disabled:opacity-40">
-              <Send size={14} /> Enviar
+              <Send size={14} /> {scheduleOn ? "Programar" : "Enviar"}
             </button>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-gray-700">¿Mandar ahora? No se puede deshacer.</span>
+              <span className="text-xs font-bold text-gray-700">{sendAtDate ? `¿Programar para el ${fmt(sendAtDate.toISOString())}?` : "¿Mandar ahora? No se puede deshacer."}</span>
               <button type="button" onClick={() => setConfirming(false)} className="rounded-2xl border px-4 py-2 text-xs font-bold">Cancelar</button>
               <button type="button" disabled={sending} onClick={send}
                 className="rounded-2xl bg-gray-900 text-white px-4 py-2 text-xs font-black uppercase disabled:opacity-40">
-                {sending ? "Enviando…" : "Sí, enviar"}
+                {sending ? "Guardando…" : sendAtDate ? "Sí, programar" : "Sí, enviar"}
               </button>
             </div>
           )}
         </div>
       </div>
 
-      <h2 className="mt-8 mb-3 text-[11px] font-black uppercase text-gray-500">Enviados</h2>
+      <h2 className="mt-8 mb-3 text-[11px] font-black uppercase text-gray-500">Programados y enviados</h2>
       {history.length === 0 ? (
-        <p className="text-xs text-gray-400">Todavía no se mandó ningún aviso.</p>
+        <p className="text-xs text-gray-400">Todavía no hay avisos.</p>
       ) : (
         <div className="space-y-2">
           {history.map((h) => (
             <div key={h.id} className="bg-white rounded-2xl border p-4">
               <div className="flex justify-between gap-3">
                 <p className="text-sm font-bold text-gray-900">{h.title}</p>
-                <p className="text-[10px] text-gray-400 shrink-0">{new Date(h.created_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}</p>
+                <div className="shrink-0 text-right">
+                  {h.status === "scheduled" && <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">Programado · {h.send_at && fmt(h.send_at)}</span>}
+                  {h.status === "sending" && <span className="rounded-full bg-blue-100 text-blue-800 px-2 py-0.5 text-[10px] font-bold">Enviando…</span>}
+                  {h.status === "failed" && <span className="rounded-full bg-red-100 text-red-700 px-2 py-0.5 text-[10px] font-bold">Falló</span>}
+                  {h.status === "sent" && <p className="text-[10px] text-gray-400">{fmt(h.sent_at ?? h.created_at)}</p>}
+                </div>
               </div>
               <p className="text-xs text-gray-600 mt-1">{h.body}</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {h.image_url && <img src={h.image_url} alt="" className="mt-2 h-16 w-32 rounded-lg object-cover border" />}
               <p className="text-[10px] text-gray-400 mt-2">
-                {labelOf(AUDIENCES, h.audience)} · abre {labelOf(SCREENS, h.screen)} · {h.restaurants} locales · {h.delivered}/{h.devices} celulares
+                {labelOf(AUDIENCES, h.audience)} · abre {labelOf(SCREENS, h.screen)}
+                {h.status === "sent" && <> · {h.restaurants} locales · {h.delivered}/{h.devices} celulares</>}
               </p>
+              {h.status === "scheduled" && (
+                <button type="button" onClick={() => cancelScheduled(h.id)} className="mt-2 rounded-xl border px-3 py-1 text-[11px] font-bold text-gray-600">Cancelar</button>
+              )}
             </div>
           ))}
         </div>

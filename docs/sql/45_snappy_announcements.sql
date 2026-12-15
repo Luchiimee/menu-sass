@@ -10,6 +10,9 @@ create table if not exists public.snappy_announcements (
   restaurants int not null default 0,  -- locales alcanzados (con al menos un celular con la app)
   devices int not null default 0,      -- celulares a los que se mandó
   delivered int not null default 0,    -- envíos que Firebase aceptó
+  status text not null default 'sent' check (status in ('scheduled', 'sending', 'sent', 'canceled', 'failed')),
+  send_at timestamptz,                 -- programados: cuándo sale (lo manda /api/cron/announcements)
+  sent_at timestamptz,
   created_by text,
   created_at timestamptz not null default now()
 );
