@@ -82,6 +82,14 @@ export default function AvisosPage() {
 
   useEffect(() => { void load(audience); }, [audience, load]);
 
+  // Mientras haya avisos programados o enviándose, la lista se refresca sola cada 30 s (así pasan a "enviado")
+  const hasPending = history.some((h) => h.status === "scheduled" || h.status === "sending");
+  useEffect(() => {
+    if (!hasPending) return;
+    const t = setInterval(() => { void load(audience); }, 30000);
+    return () => clearInterval(t);
+  }, [hasPending, audience, load]);
+
   const sendAtDate = scheduleOn && sendAt ? new Date(sendAt) : null;
   const scheduleOk = !scheduleOn || (!!sendAtDate && sendAtDate.getTime() - Date.now() >= 5 * 60 * 1000);
   const canSend = title.trim().length > 0 && title.length <= 65 && body.trim().length > 0 && body.length <= 240
