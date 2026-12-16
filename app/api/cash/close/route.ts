@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   // Obtener el restaurant del usuario autenticado
   const { data: rest } = await supabase
     .from('restaurants')
-    .select('id')
+    .select('id, delivery_to_rider')
     .eq('user_id', user.id)
     .single();
 
@@ -56,7 +56,8 @@ export async function POST(req: Request) {
   const summary = buildShiftSummary(
     orders ?? [],
     expenses ?? [],
-    Number(shift.opening_balance ?? 0)
+    Number(shift.opening_balance ?? 0),
+    rest.delivery_to_rider !== false,
   );
 
   // Cerrar el turno

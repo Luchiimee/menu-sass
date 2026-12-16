@@ -52,6 +52,9 @@ export interface ShiftSummary {
   // deliveryCostTotal es cantidad de envíos × restaurants.delivery_cost (tarifa fija) y se
   // muestran tal cual, sin recalcular.
   deliveryBasis?: 'cobrado';
+  // Quién se queda con la plata del envío (restaurants.delivery_to_rider, se elige en Rentabilidad).
+  // true / ausente = el repartidor: se resta del neto. false = el local: se muestra pero no se resta.
+  deliveryToRider?: boolean;
 }
 
 const SALE_TYPES: SaleOrderType[] = ['mesa', 'retiro', 'delivery', 'mostrador'];
@@ -203,7 +206,8 @@ export function shouldReassignShift(orderStatus: string, orderShiftClosedAt: str
 export function buildShiftSummary(
   orders: ShiftOrder[],
   expenses: ShiftExpense[],
-  openingBalance = 0
+  openingBalance = 0,
+  deliveryToRider = true,
 ): ShiftSummary {
   const sales = orders.filter(isCountedSale);
 
@@ -239,7 +243,8 @@ export function buildShiftSummary(
   const { count: deliveryCount, total: deliveryCostTotal } = deliveryCollected(sales);
   const totalExpenses = expenses.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
   const totalSales = Object.values(salesByType).reduce((acc, v) => acc + v.total, 0);
-  const netProfit = totalSales - deliveryCostTotal - totalExpenses;
+  // El envío va en el total del pedido: si se lo queda el repartidor se resta; si queda en el local, no
+  const netProfit = totalSales - (deliveryToRider ? deliveryCostTotal : 0) - totalExpenses;
 
   return {
     salesByType,
@@ -252,5 +257,6 @@ export function buildShiftSummary(
     netProfit,
     orderCount: sales.length,
     deliveryBasis: 'cobrado',
+    deliveryToRider,
   };
 }

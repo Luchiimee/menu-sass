@@ -136,5 +136,15 @@ check('resumen nuevo trae siempre mercadopago y otros (aunque sean 0)', (() => {
   return s.byPaymentMethod.mercadopago === 0 && s.byPaymentMethod.otros === 0;
 })());
 
+console.log('Quién se queda con el envío (restaurants.delivery_to_rider)');
+{
+  const pedidos = [order('delivery', 6225, 6000), order('mesa', 1000, 0)];
+  const rep = buildShiftSummary(pedidos, [gasto(200)], 0);
+  check('por defecto (repartidor): neto = 7225 − 6000 − 200 = 1025', rep.netProfit === 1025 && rep.deliveryToRider === true);
+  const local = buildShiftSummary(pedidos, [gasto(200)], 0, false);
+  check('queda en el local: neto = 7225 − 200 = 7025 (el envío no se resta)', local.netProfit === 7025 && local.deliveryToRider === false);
+  check('… igual informa cuánto se cobró de envío', local.deliveryCostTotal === 6000 && local.deliveryCount === 1);
+  check('… y las ventas no cambian', local.totalSales === rep.totalSales);
+}
 if (failures) { console.error(`\n${failures} caso(s) con FALLA`); process.exit(1); }
 console.log('\nTodos los casos OK');

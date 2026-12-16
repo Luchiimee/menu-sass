@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
 
   const db = getSupabaseAdmin();
   const { data: rest } = await db
-    .from('restaurants').select('id, subscription_plan, cash_close_hour').eq('user_id', user.id).maybeSingle();
+    .from('restaurants').select('id, subscription_plan, cash_close_hour, delivery_to_rider').eq('user_id', user.id).maybeSingle();
   if (!rest) return NextResponse.json({ error: 'Sin local' }, { status: 404, headers: NO_STORE });
 
   const plan = rest.subscription_plan;
@@ -42,10 +42,13 @@ export async function GET(req: NextRequest) {
     const range = rentRange(period, closeHour, start, end, today);
     const r = await loadRentabilidad(db, rest.id, range.start, range.end);
     const { withCost, withoutCost, summary } = summarizeRentabilidad(r.items);
-    // El envío no se resta (lo cobra el repartidor); los descuentos sí
-    const net = summary.totalRevenue - r.periodDiscounts - summary.totalCost - r.totalExpenses;
+    // La facturación es solo de productos. El envío: si se lo queda el repartidor, no entra; si queda en el
+    // local (delivery_to_rider = false), se suma. Los descuentos se restan.
+    const deliveryToRider = rest.delivery_to_rider !== false;
+    const net = summary.totalRevenue - r.periodDiscounts - summary.totalCost - r.totalExpenses + (deliveryToRider ? 0 : r.deliveryCollectedTotal);
     return NextResponse.json({
       locked: false,
+      deliveryToRider,
       partial: r.partialData,
       summary: { ...summary, discounts: r.periodDiscounts, expenses: r.totalExpenses, net, delivery: r.deliveryCollectedTotal },
       orderCount: r.periodOrderCount,

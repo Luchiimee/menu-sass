@@ -26,7 +26,8 @@ export async function GET(request: Request) {
       restaurants (
         cash_close_hour,
         subscription_plan,
-        cash_auto_close_enabled
+        cash_auto_close_enabled,
+        delivery_to_rider
       )
     `)
     .is('closed_at', null);
@@ -88,7 +89,8 @@ export async function GET(request: Request) {
       const summary = buildShiftSummary(
         orders ?? [],
         expenses ?? [],
-        Number(shift.opening_balance ?? 0)
+        Number(shift.opening_balance ?? 0),
+        (shift.restaurants as any)?.delivery_to_rider !== false,
       );
 
       const { error: closeError } = await supabase

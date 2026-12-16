@@ -57,6 +57,16 @@ export default function RentabilidadPage() {
   const [periodOrderCount, setPeriodOrderCount] = useState(0);
   const [periodOrdersWithShiftCount, setPeriodOrdersWithShiftCount] = useState(0);
   const [totalExpenses, setTotalExpenses] = useState(0);
+  // Quién se queda con la plata del envío (restaurants.delivery_to_rider). También cambia el neto de la Caja.
+  const [deliveryToRider, setDeliveryToRider] = useState(true);
+  const [savingDelivery, setSavingDelivery] = useState(false);
+  const saveDeliveryToRider = async (value: boolean) => {
+    if (!restaurantId || value === deliveryToRider) return;
+    setSavingDelivery(true);
+    const { error } = await supabase.from('restaurants').update({ delivery_to_rider: value }).eq('id', restaurantId);
+    if (!error) setDeliveryToRider(value);
+    setSavingDelivery(false);
+  };
   const [items, setItems] = useState<ItemCost[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [costInputs, setCostInputs] = useState<Record<string, string>>({});
@@ -82,13 +92,14 @@ export default function RentabilidadPage() {
 
       const { data: rest } = await supabase
         .from('restaurants')
-        .select('id, subscription_plan, cash_close_hour')
+        .select('id, subscription_plan, cash_close_hour, delivery_to_rider')
         .eq('user_id', user.id)
         .single();
 
       if (!rest) return;
       setRestaurantId(rest.id);
       const closeHour = rest.cash_close_hour?.slice(0, 5) ?? '00:00';
+      setDeliveryToRider(rest.delivery_to_rider !== false);
       setCashCloseHour(closeHour);
 
       // Gate por plan: Light siempre bloqueado, GO solo con beta access, Plus liberado.
@@ -145,7 +156,8 @@ export default function RentabilidadPage() {
 
   // El envío no se resta: lo paga el cliente y pasa al repartidor, y la facturación ya es solo
   // de productos. Los descuentos sí, porque la facturación usa el precio de lista de los ítems.
-  const netReal = summary.totalRevenue - periodDiscounts - summary.totalCost - totalExpenses;
+  // Si la plata del envío queda en el local, se suma (la facturación es solo de productos)
+  const netReal = summary.totalRevenue - periodDiscounts - summary.totalCost - totalExpenses + (deliveryToRider ? 0 : deliveryCollectedTotal);
 
   const PERIODS: { id: Period; label: string }[] = [
     { id: 'today',     label: 'Hoy' },
@@ -321,11 +333,32 @@ export default function RentabilidadPage() {
                       {fp(netReal)}
                     </span>
                   </div>
-                  {deliveryCollectedTotal > 0 && (
+                  {!deliveryToRider && (
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-gray-400 font-bold uppercase">+ Envíos cobrados</span>
+                      <span className="text-fresco font-black">+{fp(deliveryCollectedTotal)}</span>
+                    </div>
+                  )}
+                  {deliveryToRider && deliveryCollectedTotal > 0 && (
                     <p className="text-[10px] text-gray-500 font-medium pt-1">
                       Envíos cobrados: {fp(deliveryCollectedTotal)} (pasan al repartidor)
                     </p>
                   )}
+                  {/* Quién se queda con la plata del envío: cambia este neto y el de la Caja */}
+                  <div className="pt-3 mt-1 border-t border-white/10">
+                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-2">La plata del envío se la queda</p>
+                    <div className="flex gap-1 bg-white/5 p-1 rounded-xl">
+                      {[{ v: true, label: 'El repartidor' }, { v: false, label: 'El local' }].map((o) => (
+                        <button key={String(o.v)} disabled={savingDelivery} onClick={() => saveDeliveryToRider(o.v)}
+                          className={`flex-1 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all ${deliveryToRider === o.v ? 'bg-white text-gray-900' : 'text-gray-400 hover:text-white'}`}>
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-gray-500 font-medium mt-1.5">
+                      {deliveryToRider ? 'Se resta del neto de la Caja.' : 'No se resta de la Caja y se suma acá.'} Los cierres ya guardados no cambian.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

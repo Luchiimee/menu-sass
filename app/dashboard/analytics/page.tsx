@@ -59,6 +59,8 @@ export default function AnalyticsPage() {
   const [saving, setSaving] = useState(false);
 
   const [hasActiveShift, setHasActiveShift] = useState(false);
+  // Quién se queda con la plata del envío (se elige en Rentabilidad)
+  const [deliveryToRider, setDeliveryToRider] = useState(true);
 
   const currentShift = shifts[shiftIdx] ?? null;
   const isShiftOpen = currentShift ? !currentShift.closed_at : false;
@@ -73,8 +75,8 @@ export default function AnalyticsPage() {
     if (!currentShift) return null;
     if (currentShift.closed_at && currentShift.summary) return currentShift.summary;
     const apertura = orders.find((o: any) => o.order_type === 'apertura');
-    return buildShiftSummary(orders, expenses, Number(apertura?.total ?? 0));
-  }, [orders, expenses, currentShift]);
+    return buildShiftSummary(orders, expenses, Number(apertura?.total ?? 0), deliveryToRider);
+  }, [orders, expenses, currentShift, deliveryToRider]);
 
   const loadShiftData = async (shift_id: string) => {
     const [{ data: ords }, expRes] = await Promise.all([
@@ -99,7 +101,7 @@ export default function AnalyticsPage() {
 
       const { data: rest } = await supabase
         .from('restaurants')
-        .select('id, subscription_plan, cash_close_hour, current_shift_id')
+        .select('id, subscription_plan, cash_close_hour, current_shift_id, delivery_to_rider')
         .eq('user_id', user.id)
         .single();
 
@@ -109,6 +111,7 @@ export default function AnalyticsPage() {
       const closeHour = rest.cash_close_hour?.slice(0, 5) ?? '00:00';
       setCashCloseHour(closeHour);
       setHasActiveShift(!!rest.current_shift_id);
+      setDeliveryToRider(rest.delivery_to_rider !== false);
 
       // Caja es exclusiva del Plan Plus (con acceso anticipado para beta testers)
       const locked = rest.subscription_plan !== 'plus' && !hasBetaAccess(user.email);
@@ -534,11 +537,13 @@ export default function AnalyticsPage() {
                   {liveSummary.deliveryCostTotal > 0 && (
                     <div className="flex justify-between items-center">
                       <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">
-                        {liveSummary.deliveryBasis === 'cobrado' ? 'Envíos (al repartidor)' : 'Costo delivery (tarifa fija)'}
+                        {liveSummary.deliveryBasis !== 'cobrado' ? 'Costo delivery (tarifa fija)'
+                          : liveSummary.deliveryToRider === false ? 'Envíos (quedan en el local)' : 'Envíos (al repartidor)'}
                         {liveSummary.deliveryCount > 0 ? ` (${liveSummary.deliveryCount})` : ''}
                       </span>
-                      <span className={`text-sm font-black ${liveSummary.deliveryCostTotal > 0 ? 'text-alert' : 'text-gray-400'}`}>
-                        -{fp(liveSummary.deliveryCostTotal)}
+                      {/* Si el envío queda en el local no se resta: ya está dentro de las ventas */}
+                      <span className={`text-sm font-black ${liveSummary.deliveryToRider === false ? 'text-gray-400' : 'text-alert'}`}>
+                        {liveSummary.deliveryToRider === false ? 'incluido' : `-${fp(liveSummary.deliveryCostTotal)}`}
                       </span>
                     </div>
                   )}
