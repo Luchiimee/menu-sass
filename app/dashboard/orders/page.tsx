@@ -24,7 +24,8 @@ import {
 } from "lucide-react";
 import QRCode from 'qrcode';
 import Link from "next/link";
-import { isAdminEmail } from '@/lib/access';
+import { isAdminEmail, hasBetaAccess } from '@/lib/access';
+import PosModal from '@/components/PosModal';
 import { toast } from 'sonner';
 const CUSTOM_STYLES = `
   @keyframes blink-alert {
@@ -104,6 +105,10 @@ const [productSearch, setProductSearch] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [businessType, setBusinessType] = useState<string | null>(null);
   const [currentPlan, setCurrentPlan] = useState<string | null>(null);
+  // Venta de mostrador desde Pedidos (mismo punto de venta que Caja): turno abierto y acceso a Caja
+  const [currentShiftId, setCurrentShiftId] = useState<string | null>(null);
+  const [canSell, setCanSell] = useState(false);
+  const [showPos, setShowPos] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [upgradeModalInfo, setUpgradeModalInfo] = useState({ title: '', desc: '', plan: '' });
   const [restaurantSlug, setRestaurantSlug] = useState<string | null>(null);
@@ -381,6 +386,17 @@ const addItemToOrder = async (order: any, customItem?: { name: string, price: nu
     await supabase.from("orders").delete().eq("id", id);
   };
 
+  // Una venta cobrada no se borra: se anula (queda registrada como cancelada y deja de sumar en Caja).
+  // Con el turno de caja ya cerrado no se puede tocar, porque el cierre guardó sus totales.
+  const shiftClosedFor = (order: any) => !!order.shift_id && order.shift_id !== currentShiftId;
+  const voidOrder = async (order: any) => {
+    if (shiftClosedFor(order)) { toast.error('El turno de caja de esta venta ya está cerrado: no se puede anular.'); return; }
+    if (!confirm(`¿Anular la venta de $${order.total}? Deja de sumar en la caja y queda registrada como anulada.`)) return;
+    setOrders(prev => prev.map((o) => (o.id === order.id ? { ...o, status: 'cancelado' } : o)));
+    const { error } = await supabase.from("orders").update({ status: 'cancelado' }).eq("id", order.id);
+    if (error) { toast.error('No se pudo anular. Revisá la conexión.'); loadOrders(); }
+  };
+
   const toggleWhatsapp = async () => {
     if (!receiveWhatsapp && (!restaurantPhone || restaurantPhone.trim() === "")) {
       setShowPhoneAlert(true); 
@@ -446,8 +462,8 @@ const loadOrders = async () => {
 <div style="font-size: 12px; margin-bottom: 10px; border: 1px solid #000; padding: 8px; border-radius: 5px;">
     <p style="margin: 2px 0; font-size: 14px;"><strong>CLIENTE:</strong> ${order.customer_name.toUpperCase()}</p>
     <p style="margin: 2px 0; font-size: 14px;"><strong>WHATSAPP:</strong> ${order.customer_phone || 'NO INFORMADO'}</p>
-    <p style="margin: 2px 0;"><strong>ENTREGA:</strong> ${order.order_type.toUpperCase()}</p>
-    ${order.order_type !== 'mesa' ? `
+    <p style="margin: 2px 0;"><strong>ENTREGA:</strong> ${order.order_type.toUpperCase()}${order.order_type === 'mostrador' && order.notes ? ` · ${String(order.notes).toUpperCase()}` : ''}</p>
+    ${order.order_type !== 'mesa' && order.order_type !== 'mostrador' ? `
         ${order.scheduled_delivery_time && order.scheduled_delivery_time !== 'Inmediato' ? `
             <div style="margin: 8px 0; padding: 5px; border: 2px solid #000; text-align: center; font-size: 14px; background: #eee;">
                 <strong>ENTREGA PROGRAMADA: ${order.scheduled_delivery_time.toUpperCase()}</strong>
@@ -566,6 +582,8 @@ const loadOrders = async () => {
     setReceiveWhatsapp(rest.receive_whatsapp ?? true);
     setBusinessType(rest.business_type);
     setCurrentPlan(rest.subscription_plan);
+    setCurrentShiftId(rest.current_shift_id ?? null);
+    setCanSell(rest.subscription_plan === 'plus' || hasBetaAccess(user.email));
     setRestaurantSlug(rest.slug || null);
     setCashCloseHour(rest.cash_close_hour?.slice(0, 5) ?? '00:00');
     setThermalPrintingEnabled(!!rest.thermal_printing_enabled);
@@ -806,6 +824,28 @@ useEffect(() => {
                 </p>
             </div>
 
+            <div className="flex items-center gap-2 md:ml-auto">
+                {/* Sin mesas creadas el salón no ocupa lugar: queda solo este acceso para crear la primera */}
+                {hasSalon && availableTables.length === 0 && (
+                    <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-1.5 px-3 py-2.5 rounded-2xl border border-gray-200 bg-white text-gray-600 text-[11px] font-black uppercase tracking-wide hover:border-fresco hover:text-fresco transition-all">
+                        <Plus size={14} /> Mesa
+                    </button>
+                )}
+                <button
+                    onClick={() => {
+                        if (!canSell) {
+                            setUpgradeModalInfo({ title: "Venta de mostrador", desc: "Cobrá en el mostrador con tus productos y que entre en la caja. Disponible en el Plan Plus.", plan: "PLUS" });
+                            setShowUpgradeModal(true);
+                            return;
+                        }
+                        setShowPos(true);
+                    }}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-fresco text-white text-xs font-black uppercase tracking-wide shadow-lg shadow-fresco/20 hover:bg-[#17A06D] active:scale-95 transition-all"
+                >
+                    {canSell ? <Plus size={16} strokeWidth={3} /> : <Lock size={14} />} Nueva venta
+                </button>
+            </div>
+
             <div className="flex items-center gap-4 bg-slate-900/90 backdrop-blur-md p-2.5 px-4 rounded-2xl border border-slate-800 shadow-2xl transition-all duration-300">
                 <div className="flex items-center gap-3">
                     <div className={`relative p-2 rounded-xl transition-all duration-500 ${receiveWhatsapp ? 'bg-green-500/20 text-green-400 shadow-[0_0_15px_rgba(34,197,94,0.3)]' : 'bg-slate-800 text-slate-500'}`}>
@@ -901,10 +941,10 @@ useEffect(() => {
         </div>
 
         {/* ── CONTENEDOR PRINCIPAL: MESAS + COMANDAS ── */}
-        <div className={`flex gap-4 px-2 flex-col ${hasSalon ? 'lg:flex-row lg:items-start' : ''}`}>
+        <div className={`flex gap-4 px-2 flex-col ${hasSalon && availableTables.length > 0 ? 'lg:flex-row lg:items-start' : ''}`}>
 
-        {/* ── COLUMNA MESAS (solo plus / max) ── */}
-        {hasSalon && (
+        {/* ── COLUMNA MESAS (solo plus / max, y solo si hay mesas creadas) ── */}
+        {hasSalon && availableTables.length > 0 && (
           <div className="shrink-0 lg:w-[360px]">
             <div className="bg-white border border-gray-100 rounded-[1.5rem] shadow-sm overflow-hidden">
 
@@ -1113,14 +1153,17 @@ useEffect(() => {
                                 )}
                                 <div className="flex flex-wrap gap-2 text-[9px] font-black uppercase tracking-widest mt-2">
                                     <span className={`flex items-center gap-1 px-2 py-1 rounded-lg ${order.order_type === 'mesa' ? 'bg-brasa text-white' : 'bg-gray-100 text-gray-500'}`}>
-                                        {order.order_type === "delivery" ? <Bike size={12} /> : order.order_type === "retiro" ? <Store size={12} /> : <MapPin size={12} />}
+                                        {order.order_type === "delivery" ? <Bike size={12} /> : order.order_type === "retiro" || order.order_type === "mostrador" ? <Store size={12} /> : <MapPin size={12} />}
                                         {order.order_type === 'mesa' ? displayTableLabel(order.table_number, true) : order.order_type}
                                     </span>
+                                    {order.order_type === 'mostrador' && order.notes && (
+                                        <span className="flex items-center gap-1 bg-gray-900 text-white px-2 py-1 rounded-lg">{order.notes}</span>
+                                    )}
                                     <span className="flex items-center gap-1 bg-gray-100 px-2 py-1 rounded-lg text-gray-500 italic border border-gray-200">
                                         {order.payment_method === "transferencia" ? <CreditCard size={12} /> : <Banknote size={12} />} {order.payment_method}
                                     </span>
                                     {/* 🚀 NUEVO: INDICADOR DE HORARIO (LO ANTES POSIBLE vs PROGRAMADO) */}
-{order.order_type !== 'mesa' && (
+{order.order_type !== 'mesa' && order.order_type !== 'mostrador' && (
     <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border mt-2 w-fit transition-all ${
         order.scheduled_delivery_time && order.scheduled_delivery_time !== 'Inmediato'
         ? 'bg-fresco border-fresco text-white shadow-lg shadow-[#E8F7F1] animate-in zoom-in' // Resaltado si es para más tarde
@@ -1225,7 +1268,7 @@ useEffect(() => {
             {order.status === "cancelado" && (
                 <div className="flex items-center justify-center gap-2 py-3 px-4 bg-alert/10 border border-alert/20 rounded-xl animate-in fade-in">
                     <X size={14} className="text-alert shrink-0" />
-                    <span className="text-[10px] font-black text-alert uppercase tracking-widest">Rechazado</span>
+                    <span className="text-[10px] font-black text-alert uppercase tracking-widest">{order.order_type === 'mostrador' ? 'Anulada' : 'Rechazado'}</span>
                 </div>
             )}
 
@@ -1271,7 +1314,13 @@ useEffect(() => {
             {order.customer_phone && (
                 <a href={getWhatsAppLink(order.customer_phone, "chat")} className="flex-1 bg-green-50 text-green-700 border border-green-100 px-3 py-3 rounded-xl hover:bg-green-100 transition-all flex items-center justify-center gap-2 font-black text-[10px] no-underline uppercase">Chat Directo</a>
             )}
-            <button onClick={() => deleteOrder(order.id)} className="text-gray-400 hover:text-alert p-3 bg-gray-50 rounded-xl border border-gray-100"><Trash2 size={16} /></button>
+            {order.status === "cancelado" ? (
+                <button onClick={() => deleteOrder(order.id)} title="Eliminar" className="text-gray-400 hover:text-alert p-3 bg-gray-50 rounded-xl border border-gray-100"><Trash2 size={16} /></button>
+            ) : shiftClosedFor(order) ? (
+                <span title="El turno de caja ya está cerrado" className="flex-1 py-3 text-center text-[9px] font-black uppercase tracking-widest text-gray-300 bg-gray-50 rounded-xl border border-gray-100">Caja cerrada</span>
+            ) : (
+                <button onClick={() => voidOrder(order)} className="flex-1 text-gray-500 hover:text-alert hover:border-alert/30 py-3 bg-gray-50 rounded-xl border border-gray-100 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5"><XCircle size={14} /> Anular</button>
+            )}
         </div>
     )}
 </div>
@@ -1305,6 +1354,17 @@ useEffect(() => {
           </div>
         )}
       </div>
+      {/* --- VENTA DE MOSTRADOR (components/PosModal.tsx) --- */}
+      {showPos && restaurantId && (
+        <PosModal
+          restaurantId={restaurantId}
+          shiftId={currentShiftId}
+          onClose={() => setShowPos(false)}
+          onSaved={(order: any) => setOrders(prev => prev.some(o => o.id === order.id) ? prev : [order, ...prev])}
+          onPrint={currentPlan === 'light' ? undefined : (order: any) => handlePrint(order)}
+        />
+      )}
+
       {/* --- MODAL DE UPGRADE PRO REUTILIZABLE --- */}
       {showUpgradeModal && (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">

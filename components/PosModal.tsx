@@ -5,12 +5,22 @@
 // con sus productos. Así suma en la Caja y aparece en Rentabilidad con su costo (lib/posCart.ts).
 import { useEffect, useMemo, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
-import { Loader2, Minus, Plus, Search, X, Pencil } from 'lucide-react';
-import { addLine, changeQty, ticketTotal, changeDue, quickPayAmounts, toOrderItems, type PosLine } from '@/lib/posCart';
+import { Loader2, Minus, Plus, Search, X, Pencil, Printer, CheckCircle2 } from 'lucide-react';
+import { addLine, changeQty, ticketTotal, changeDue, quickPayAmounts, toOrderItems, unitPrice, type PosLine, type PosExtra } from '@/lib/posCart';
 
 type Variation = { label?: string; price?: number | string };
 type Product = { id: string; name: string; price: number | string | null; category_id: string | null; variations: Variation[] | null; is_available: boolean | null; image_url: string | null };
 type Category = { id: string; name: string; sort_order: number | null };
+// Adicionales del menú (Mis Productos → Adicionales) y a qué productos están asignados
+type Extra = { id: string; name: string; price: number | string; is_available: boolean | null; product_extras: { product_id: string }[] | null };
+// Producto ya elegido (con su variación, si tiene) esperando que se marquen los adicionales
+type PendingItem = { productId: string; id: string; name: string; price: number };
+
+// Para la comanda: se guarda en orders.notes y se imprime en el ticket
+export const POS_SERVE = [
+  { v: 'Para comer acá', l: 'Para comer acá' },
+  { v: 'Para llevar', l: 'Para llevar' },
+];
 
 const METHODS = [
   { v: 'efectivo', l: 'Efectivo' },
@@ -21,11 +31,13 @@ const METHODS = [
 const fp = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 
-export default function PosModal({ restaurantId, shiftId, onClose, onSaved }: {
+export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPrint }: {
   restaurantId: string;
   shiftId: string | null;
   onClose: () => void;
   onSaved: (order: Record<string, unknown>) => void;
+  // Si viene, después de cobrar se ofrece "Imprimir comanda" (Pedidos)
+  onPrint?: (order: Record<string, unknown>) => void;
 }) {
   const supabase = useMemo(() => createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!), []);
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -36,17 +48,24 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved }: {
   const [method, setMethod] = useState('efectivo');
   const [paidWith, setPaidWith] = useState('');
   const [customer, setCustomer] = useState('');
+  const [extras, setExtras] = useState<Extra[]>([]);
+  const [serve, setServe] = useState(POS_SERVE[0].v);
   const [pickVariations, setPickVariations] = useState<Product | null>(null);
+  const [pending, setPending] = useState<PendingItem | null>(null);
+  const [pendingQty, setPendingQty] = useState<Record<string, number>>({});
+  const [done, setDone] = useState<Record<string, unknown> | null>(null);
   const [manual, setManual] = useState<{ name: string; price: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
-      const [{ data: prods }, { data: cats }] = await Promise.all([
+      const [{ data: prods }, { data: cats }, { data: exs }] = await Promise.all([
         supabase.from('products').select('id, name, price, category_id, variations, is_available, image_url').eq('restaurant_id', restaurantId).order('name'),
         supabase.from('categories').select('id, name, sort_order').eq('restaurant_id', restaurantId).order('sort_order', { ascending: true }),
+        supabase.from('extras').select('id, name, price, is_available, product_extras (product_id)').eq('restaurant_id', restaurantId).order('name'),
       ]);
+      setExtras(((exs ?? []) as Extra[]).filter((e) => e.is_available !== false));
       setProducts(((prods ?? []) as Product[]).filter((p) => p.is_available !== false));
       setCategories((cats ?? []) as Category[]);
     })();
@@ -64,10 +83,27 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved }: {
   const canConfirm = lines.length > 0 && total > 0 && !saving && (method !== 'efectivo' || vuelto == null || vuelto >= 0);
 
   const variationsOf = (p: Product) => (Array.isArray(p.variations) ? p.variations : []).filter((v) => num(v?.price) > 0);
+  const extrasOf = (productId: string) => extras.filter((e) => (e.product_extras ?? []).some((pe) => pe.product_id === productId));
+  // Con adicionales asignados se abre la ventana para marcarlos; si no, va directo al ticket
+  function addItem(item: PendingItem) {
+    if (extrasOf(item.productId).length > 0) { setPending(item); setPendingQty({}); return; }
+    setLines((l) => addLine(l, item.id, item.name, item.price));
+  }
+  function confirmPending() {
+    if (!pending) return;
+    const chosen: PosExtra[] = extrasOf(pending.productId)
+      .map((e) => ({ id: e.id, name: e.name, price: num(e.price), quantity: pendingQty[e.id] ?? 0 }))
+      .filter((e) => e.quantity > 0);
+    setLines((l) => addLine(l, pending.id, pending.name, pending.price, chosen));
+    setPending(null);
+  }
   function tapProduct(p: Product) {
     const vars = variationsOf(p);
     if (vars.length > 0) { setPickVariations(p); return; }
-    setLines((l) => addLine(l, p.id, p.name, num(p.price)));
+    addItem({ productId: p.id, id: p.id, name: p.name, price: num(p.price) });
+  }
+  function resetSale() {
+    setLines([]); setPaidWith(''); setCustomer(''); setMethod('efectivo'); setServe(POS_SERVE[0].v); setDone(null); setError(null);
   }
 
   async function confirm() {
@@ -81,10 +117,12 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved }: {
       payment_method: method,
       status: 'completado',
       items: toOrderItems(lines),
+      notes: serve,
       shift_id: shiftId,
     }).select().single();
     setSaving(false);
     if (err || !data) { setError('No se pudo guardar la venta. Revisá la conexión.'); return; }
+    setDone(data as Record<string, unknown>);
     onSaved(data as Record<string, unknown>);
   }
 
@@ -143,12 +181,15 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved }: {
               <div key={l.key} className="bg-white rounded-xl p-2.5 flex items-center gap-2 border border-gray-100">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-gray-900 truncate">{l.name}</p>
-                  <p className="text-[11px] text-gray-400">{fp(l.price)} c/u</p>
+                  {(l.extras ?? []).map((e) => (
+                    <p key={e.id} className="text-[11px] text-gray-500 truncate">+ {e.quantity} {e.name}</p>
+                  ))}
+                  <p className="text-[11px] text-gray-400">{fp(unitPrice(l))} c/u</p>
                 </div>
                 <button onClick={() => setLines((x) => changeQty(x, l.key, -1))} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center"><Minus size={14} /></button>
                 <span className="w-6 text-center font-black">{l.quantity}</span>
                 <button onClick={() => setLines((x) => changeQty(x, l.key, 1))} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center"><Plus size={14} /></button>
-                <span className="w-20 text-right text-sm font-black">{fp(l.price * l.quantity)}</span>
+                <span className="w-20 text-right text-sm font-black">{fp(unitPrice(l) * l.quantity)}</span>
               </div>
             ))}
           </div>
@@ -156,6 +197,11 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved }: {
             <div className="flex justify-between items-baseline">
               <span className="text-xs font-black uppercase text-gray-500">Total</span>
               <span className="text-3xl font-black text-gray-900">{fp(total)}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-xl">
+              {POS_SERVE.map((o) => (
+                <button key={o.v} onClick={() => setServe(o.v)} className={`py-2 rounded-lg font-bold text-xs ${serve === o.v ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500'}`}>{o.l}</button>
+              ))}
             </div>
             <div className="grid grid-cols-2 gap-2">
               {METHODS.map((m) => (
@@ -198,13 +244,61 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved }: {
             {variationsOf(pickVariations).map((v, i) => {
               const idx = (pickVariations.variations ?? []).indexOf(v);
               return (
-                <button key={i} onClick={() => { setLines((l) => addLine(l, `${pickVariations.id}-${idx}`, `${pickVariations.name} (${String(v.label ?? '').trim()})`, num(v.price))); setPickVariations(null); }}
+                <button key={i} onClick={() => { addItem({ productId: pickVariations.id, id: `${pickVariations.id}-${idx}`, name: `${pickVariations.name} (${String(v.label ?? '').trim()})`, price: num(v.price) }); setPickVariations(null); }}
                   className="w-full flex justify-between items-center p-3 rounded-xl border border-gray-100 hover:border-fresco hover:bg-[#F0FAF6]">
                   <span className="font-bold text-sm">{String(v.label ?? '').trim() || `Opción ${idx + 1}`}</span>
                   <span className="font-black text-sm text-fresco">{fp(num(v.price))}</span>
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Adicionales del producto (mismos que en el menú público) */}
+      {pending && (
+        <div className="fixed inset-0 z-[210] bg-black/40 flex items-center justify-center p-4" onClick={() => setPending(null)}>
+          <div className="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-baseline gap-3">
+              <p className="font-black text-gray-900">{pending.name}</p>
+              <span className="font-black text-sm text-fresco shrink-0">{fp(pending.price)}</span>
+            </div>
+            <p className="text-[11px] font-black uppercase tracking-widest text-gray-400">Adicionales</p>
+            <div className="space-y-2 max-h-[45vh] overflow-y-auto">
+              {extrasOf(pending.productId).map((e) => {
+                const q = pendingQty[e.id] ?? 0;
+                return (
+                  <div key={e.id} className={`flex items-center gap-2 p-2.5 rounded-xl border ${q > 0 ? 'border-fresco bg-[#F0FAF6]' : 'border-gray-100'}`}>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-gray-900 truncate">{e.name}</p>
+                      <p className="text-[11px] font-bold text-gray-400">+{fp(num(e.price))}</p>
+                    </div>
+                    <button onClick={() => setPendingQty((m) => ({ ...m, [e.id]: Math.max(0, q - 1) }))} disabled={q === 0} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center disabled:opacity-30"><Minus size={14} /></button>
+                    <span className="w-5 text-center font-black">{q}</span>
+                    <button onClick={() => setPendingQty((m) => ({ ...m, [e.id]: Math.min(20, q + 1) }))} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center"><Plus size={14} /></button>
+                  </div>
+                );
+              })}
+            </div>
+            <button onClick={confirmPending} className="w-full bg-gray-900 text-white py-3 rounded-xl font-bold">
+              Agregar {fp(pending.price + extrasOf(pending.productId).reduce((s, e) => s + num(e.price) * (pendingQty[e.id] ?? 0), 0))}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Venta cobrada: imprimir la comanda o seguir vendiendo */}
+      {done && (
+        <div className="fixed inset-0 z-[220] bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-xs text-center space-y-3">
+            <CheckCircle2 size={44} className="mx-auto text-fresco" />
+            <p className="font-black text-lg text-gray-900">Venta cobrada</p>
+            <p className="text-sm text-gray-500">{fp(num(done.total))} · {String(done.notes ?? '')}</p>
+            {onPrint && (
+              <button onClick={() => onPrint(done)} className="w-full bg-gray-900 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2"><Printer size={16} /> Imprimir comanda</button>
+            )}
+            <button onClick={resetSale} className="w-full bg-fresco text-white py-3 rounded-xl font-bold">Nueva venta</button>
+            <button onClick={onClose} className="w-full py-2 text-sm font-bold text-gray-500">Cerrar</button>
           </div>
         </div>
       )}
