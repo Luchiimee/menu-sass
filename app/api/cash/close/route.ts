@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getSessionUser } from '@/lib/auth-server';
-import { buildShiftSummary } from '@/lib/cashUtils';
+import { buildShiftSummary, withCashCount } from '@/lib/cashUtils';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -15,6 +15,12 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const { shift_id } = body;
   if (!shift_id) return NextResponse.json({ error: 'shift_id requerido' }, { status: 400 });
+  // Arqueo: efectivo contado al cerrar (opcional). null = se cerró sin contar.
+  const rawCounted = body.counted_cash;
+  const counted = rawCounted === null || rawCounted === undefined || rawCounted === '' ? null : Number(rawCounted);
+  if (counted !== null && (!Number.isFinite(counted) || counted < 0 || counted > 1e10)) {
+    return NextResponse.json({ error: 'Monto contado inválido' }, { status: 400 });
+  }
 
   // Obtener el restaurant del usuario autenticado
   const { data: rest } = await supabase
@@ -53,12 +59,12 @@ export async function POST(req: Request) {
       .eq('shift_id', shift_id),
   ]);
 
-  const summary = buildShiftSummary(
+  const summary = withCashCount(buildShiftSummary(
     orders ?? [],
     expenses ?? [],
     Number(shift.opening_balance ?? 0),
     rest.delivery_to_rider !== false,
-  );
+  ), counted);
 
   // Cerrar el turno
   const { error } = await supabase

@@ -3,7 +3,7 @@
 //
 //   node scripts/check-cash-summary.mjs   (Node >= 22.18 / 24: importa .ts directo)
 
-import { buildShiftSummary, deliveryCollected } from '../lib/cashUtils.ts';
+import { buildShiftSummary, deliveryCollected, withCashCount } from '../lib/cashUtils.ts';
 
 let failures = 0;
 function check(name, cond) {
@@ -145,6 +145,22 @@ console.log('Quién se queda con el envío (restaurants.delivery_to_rider)');
   check('queda en el local: neto = 7225 − 200 = 7025 (el envío no se resta)', local.netProfit === 7025 && local.deliveryToRider === false);
   check('… igual informa cuánto se cobró de envío', local.deliveryCostTotal === 6000 && local.deliveryCount === 1);
   check('… y las ventas no cambian', local.totalSales === rep.totalSales);
+}
+console.log('Arqueo (efectivo esperado / contado)');
+{
+  const ef = (t, total, dc = 0) => ({ ...order(t, total, dc), payment_method: 'efectivo' });
+  const tr = (t, total, dc = 0) => ({ ...order(t, total, dc), payment_method: 'transferencia' });
+  const pedidos = [ef('mostrador', 5000), ef('delivery', 8000, 1500), tr('delivery', 7000, 1200), tr('retiro', 3000)];
+  const rep = buildShiftSummary(pedidos, [gasto(2000)], 10000);
+  check('esperado = 10000 inicio + 13000 efectivo − 2000 gastos − 1500 envío en efectivo = 19500', rep.expectedCash === 19500 && rep.cashDeliveryToRider === 1500);
+  const local = buildShiftSummary(pedidos, [gasto(2000)], 10000, false);
+  check('envío queda en el local: esperado = 21000 (no se descuenta el envío)', local.expectedCash === 21000 && local.cashDeliveryToRider === 0);
+  const c1 = withCashCount(rep, 19000);
+  check('contó 19000 → diferencia −500 (falta)', c1.countedCash === 19000 && c1.cashDifference === -500);
+  const c2 = withCashCount(rep, 19500);
+  check('contó justo → diferencia 0', c2.cashDifference === 0);
+  const c3 = withCashCount(rep, null);
+  check('sin contar → contado y diferencia null', c3.countedCash === null && c3.cashDifference === null);
 }
 if (failures) { console.error(`\n${failures} caso(s) con FALLA`); process.exit(1); }
 console.log('\nTodos los casos OK');

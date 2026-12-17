@@ -55,7 +55,33 @@ export interface ShiftSummary {
   // Quién se queda con la plata del envío (restaurants.delivery_to_rider, se elige en Rentabilidad).
   // true / ausente = el repartidor: se resta del neto. false = el local: se muestra pero no se resta.
   deliveryToRider?: boolean;
+  // Arqueo. expectedCash: efectivo que tendría que haber en la caja (ver expectedCashOf). Los cierres
+  // viejos no lo traen. countedCash / cashDifference: lo que contó quien cerró y la diferencia
+  // (contado − esperado; negativo = falta plata). Ausentes si se cerró sin contar (o cierre automático).
+  expectedCash?: number;
+  cashDeliveryToRider?: number;
+  countedCash?: number | null;
+  cashDifference?: number | null;
 }
+
+/**
+ * Efectivo que tendría que haber en la caja al cerrar:
+ *   inicio de caja + ventas en efectivo − gastos − envíos cobrados en efectivo que se lleva el repartidor.
+ * Los gastos se toman como pagados con plata de la caja. El envío de un pedido en efectivo entra dentro del
+ * total; si se lo queda el repartidor, esa parte no queda en la caja.
+ */
+export function expectedCashOf(s: Pick<ShiftSummary, 'openingBalance' | 'byPaymentMethod' | 'totalExpenses'> & { cashDeliveryToRider?: number }): number {
+  return round2((s.openingBalance || 0) + (s.byPaymentMethod.efectivo || 0) - (s.totalExpenses || 0) - (s.cashDeliveryToRider || 0));
+}
+
+// Arqueo al cerrar: agrega lo contado y la diferencia a un resumen. counted null/undefined = se cerró sin contar.
+export function withCashCount(summary: ShiftSummary, counted: number | null | undefined): ShiftSummary {
+  if (counted == null || !Number.isFinite(counted)) return { ...summary, countedCash: null, cashDifference: null };
+  const expected = summary.expectedCash ?? expectedCashOf(summary);
+  return { ...summary, countedCash: round2(counted), cashDifference: round2(counted - expected) };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const SALE_TYPES: SaleOrderType[] = ['mesa', 'retiro', 'delivery', 'mostrador'];
 const EXCLUDED_STATUSES = ['pendiente', 'cancelado'];
@@ -245,6 +271,11 @@ export function buildShiftSummary(
   const totalSales = Object.values(salesByType).reduce((acc, v) => acc + v.total, 0);
   // El envío va en el total del pedido: si se lo queda el repartidor se resta; si queda en el local, no
   const netProfit = totalSales - (deliveryToRider ? deliveryCostTotal : 0) - totalExpenses;
+  // Envíos de pedidos pagados en efectivo: si se los queda el repartidor, esa plata no queda en la caja
+  const cashDeliveryToRider = deliveryToRider
+    ? deliveryCollected(sales.filter((o) => o.payment_method === 'efectivo')).total
+    : 0;
+  const expectedCash = expectedCashOf({ openingBalance, byPaymentMethod, totalExpenses, cashDeliveryToRider });
 
   return {
     salesByType,
@@ -258,5 +289,7 @@ export function buildShiftSummary(
     orderCount: sales.length,
     deliveryBasis: 'cobrado',
     deliveryToRider,
+    expectedCash,
+    cashDeliveryToRider,
   };
 }

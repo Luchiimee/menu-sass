@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { getCashShiftRange, buildShiftSummary } from '@/lib/cashUtils';
 import { hasBetaAccess } from '@/lib/access';
+import PosModal from '@/components/PosModal';
 
 const SALE_TYPE_META: Record<string, { label: string; Icon: any }> = {
   mesa:      { label: 'Mesa',      Icon: ChefHat },
@@ -54,9 +55,10 @@ export default function AnalyticsPage() {
   const [balanceInput, setBalanceInput] = useState('');
 
   const [aperturaAmount, setAperturaAmount] = useState('');
-  const [saleData, setSaleData] = useState({ concept: '', total: '', method: 'efectivo' });
   const [expenseData, setExpenseData] = useState({ description: '', amount: '', category: '' });
   const [saving, setSaving] = useState(false);
+  // Arqueo al cerrar: efectivo contado ('' = todavía no cargó nada)
+  const [countedCash, setCountedCash] = useState('');
 
   const [hasActiveShift, setHasActiveShift] = useState(false);
   // Quién se queda con la plata del envío (se elige en Rentabilidad)
@@ -177,42 +179,23 @@ export default function AnalyticsPage() {
     setSaving(false);
   };
 
-  const handleCloseCaja = async () => {
+  // counted: efectivo contado (arqueo) o null para cerrar sin contar
+  const handleCloseCaja = async (counted: number | null) => {
     if (!currentShift) return;
     setSaving(true);
     const res = await fetch('/api/cash/close', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ shift_id: currentShift.id }),
+      body: JSON.stringify({ shift_id: currentShift.id, counted_cash: counted }),
     });
     if (res.ok) {
       setHasActiveShift(false);
       setShowCloseConfirm(false);
+      setCountedCash('');
       await loadData(selectedDate);
     } else {
       const err = await res.json();
       alert(err.error ?? 'Error al cerrar el turno');
-    }
-    setSaving(false);
-  };
-
-  const handleManualSale = async () => {
-    if (!saleData.total || !restaurantId) return;
-    setSaving(true);
-    const { data, error } = await supabase.from('orders').insert({
-      restaurant_id: restaurantId,
-      total: Number(saleData.total),
-      order_type: 'mostrador',
-      customer_name: saleData.concept || 'Venta Manual',
-      payment_method: saleData.method,
-      status: 'completado',
-      items: [],
-      shift_id: currentShift?.id ?? null,
-    }).select().single();
-    if (!error && data) {
-      setOrders((prev: any[]) => [data, ...prev]);
-      setShowSaleModal(false);
-      setSaleData({ concept: '', total: '', method: 'efectivo' });
     }
     setSaving(false);
   };
@@ -378,9 +361,14 @@ export default function AnalyticsPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
               <div className="bg-white p-5 md:p-6 rounded-3xl border border-[#DEDDD3] shadow-sm relative overflow-hidden group">
                 <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Banknote size={80} className="text-graphite" /></div>
-                <p className="text-xs font-bold text-graphite uppercase mb-1 flex items-center gap-1"><ArrowDownRight size={14} /> Efectivo</p>
-                <p className="text-3xl md:text-4xl font-black text-ink">{fp(liveSummary.byPaymentMethod.efectivo + liveSummary.openingBalance)}</p>
-                <p className="text-[10px] text-gray-400 mt-2 font-medium">Ventas efectivo + inicio de caja</p>
+                <p className="text-xs font-bold text-graphite uppercase mb-1 flex items-center gap-1"><ArrowDownRight size={14} /> Efectivo en caja</p>
+                {/* Lo que tendría que haber (arqueo). Un cierre viejo sin expectedCash se muestra como antes. */}
+                <p className="text-3xl md:text-4xl font-black text-ink">{fp(liveSummary.expectedCash ?? (liveSummary.byPaymentMethod.efectivo + liveSummary.openingBalance))}</p>
+                <p className="text-[10px] text-gray-400 mt-2 font-medium">
+                  {liveSummary.expectedCash != null
+                    ? `Inicio + ventas en efectivo − gastos${(liveSummary.cashDeliveryToRider ?? 0) > 0 ? ' − envíos' : ''}`
+                    : 'Ventas efectivo + inicio de caja'}
+                </p>
               </div>
               <div className="bg-white p-5 md:p-6 rounded-3xl border border-[#DEDDD3] shadow-sm relative overflow-hidden group">
                 <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><CreditCard size={80} className="text-graphite" /></div>
@@ -455,6 +443,15 @@ export default function AnalyticsPage() {
                   <p className="text-[11px] text-gray-400 font-bold">
                     Cerrado: {new Date(currentShift.closed_at).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} hs
                   </p>
+                  {/* Arqueo: lo contado contra lo esperado */}
+                  {liveSummary.countedCash != null && liveSummary.cashDifference != null ? (
+                    <p className={`text-[12px] font-black ${liveSummary.cashDifference === 0 ? 'text-green-400' : liveSummary.cashDifference < 0 ? 'text-red-400' : 'text-amber-300'}`}>
+                      Arqueo: contado {fp(liveSummary.countedCash)} · esperado {fp(liveSummary.expectedCash ?? 0)} ·{' '}
+                      {liveSummary.cashDifference === 0 ? 'cierra justo' : liveSummary.cashDifference < 0 ? `faltan ${fp(-liveSummary.cashDifference)}` : `sobran ${fp(liveSummary.cashDifference)}`}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-gray-500 font-bold">Sin arqueo (no se contó el efectivo)</p>
+                  )}
                 </div>
               </div>
             )}
@@ -680,52 +677,53 @@ export default function AnalyticsPage() {
       {showCloseConfirm && (
         <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-sm rounded-[32px] p-8 shadow-2xl animate-in zoom-in-95">
-            <h2 className="text-2xl font-black text-gray-900 mb-2">¿Cerrar turno?</h2>
-            <p className="text-gray-500 text-sm mb-6 leading-tight">El resumen del turno quedará congelado. No podrás agregar más ventas ni gastos.</p>
-            <div className="flex gap-3">
-              <button onClick={() => setShowCloseConfirm(false)} className="flex-1 py-4 font-bold text-gray-400 hover:text-gray-600 transition-colors">Cancelar</button>
-              <button onClick={handleCloseCaja} disabled={saving} className="flex-[2] bg-alert text-white py-4 rounded-2xl font-bold text-lg hover:bg-alert transition-all shadow-lg active:scale-95 disabled:opacity-50">
-                {saving ? <Loader2 className="animate-spin mx-auto" /> : 'Sí, cerrar'}
-              </button>
-            </div>
+            <h2 className="text-2xl font-black text-gray-900 mb-2">Cerrar turno</h2>
+            <p className="text-gray-500 text-sm mb-5 leading-tight">Contá el efectivo de la caja y cargalo. El resumen queda congelado: no se pueden agregar más ventas ni gastos.</p>
+            {(() => {
+              const expected = liveSummary?.expectedCash ?? 0;
+              const counted = countedCash.trim() === '' ? null : Number(countedCash.replace(',', '.'));
+              const diff = counted == null || !Number.isFinite(counted) ? null : Math.round((counted - expected) * 100) / 100;
+              return (
+                <>
+                  <div className="bg-gray-50 rounded-2xl p-4 mb-3 flex justify-between items-center">
+                    <span className="text-xs font-bold text-gray-500 uppercase">Tendría que haber</span>
+                    <span className="text-lg font-black text-gray-900">{fp(expected)}</span>
+                  </div>
+                  <label className="text-[10px] font-bold text-gray-400 uppercase mb-1 block ml-1">Efectivo contado</label>
+                  <div className="relative mb-2">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-gray-400">$</span>
+                    <input type="number" inputMode="decimal" min={0} value={countedCash} onChange={(e) => setCountedCash(e.target.value)} autoFocus
+                      className="w-full pl-8 pr-4 py-4 bg-gray-50 border-none rounded-2xl font-black text-xl outline-none focus:ring-2 ring-alert/20" placeholder="0" />
+                  </div>
+                  {diff != null && (
+                    <p className={`text-sm font-black mb-4 ${diff === 0 ? 'text-green-600' : diff < 0 ? 'text-alert' : 'text-amber-600'}`}>
+                      {diff === 0 ? 'Cierra justo' : diff < 0 ? `Faltan ${fp(-diff)}` : `Sobran ${fp(diff)}`}
+                    </p>
+                  )}
+                  <div className="flex gap-3 mt-2">
+                    <button onClick={() => setShowCloseConfirm(false)} className="flex-1 py-4 font-bold text-gray-400 hover:text-gray-600 transition-colors">Cancelar</button>
+                    <button onClick={() => handleCloseCaja(diff == null ? null : counted)} disabled={saving || diff == null} className="flex-[2] bg-alert text-white py-4 rounded-2xl font-bold text-lg hover:bg-alert transition-all shadow-lg active:scale-95 disabled:opacity-50">
+                      {saving ? <Loader2 className="animate-spin mx-auto" /> : 'Cerrar turno'}
+                    </button>
+                  </div>
+                  <button onClick={() => handleCloseCaja(null)} disabled={saving} className="w-full mt-3 text-[11px] font-bold text-gray-400 underline disabled:opacity-50">
+                    Cerrar sin contar el efectivo
+                  </button>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
 
-      {/* MODAL: VENTA */}
-      {showSaleModal && (
-        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-sm rounded-[32px] p-8 shadow-2xl animate-in zoom-in-95">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-black">Registrar Venta</h2>
-              <button onClick={() => setShowSaleModal(false)} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors"><X size={20} /></button>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className="text-[10px] font-bold text-gray-400 uppercase mb-1 block ml-1">Concepto</label>
-                <input type="text" value={saleData.concept} onChange={(e) => setSaleData({ ...saleData, concept: e.target.value })} className="w-full p-4 bg-gray-50 border-none rounded-2xl font-bold outline-none focus:ring-2 ring-fresco transition-all" placeholder="Ej: 2 Burgers con Papas" />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold text-gray-400 uppercase mb-1 block ml-1">Monto Total</label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-gray-400">$</span>
-                  <input type="number" value={saleData.total} onChange={(e) => setSaleData({ ...saleData, total: e.target.value })} className="w-full pl-8 pr-4 py-4 bg-gray-50 border-none rounded-2xl text-2xl font-black outline-none focus:ring-2 ring-fresco transition-all" placeholder="0" />
-                </div>
-              </div>
-              <div>
-                <label className="text-[10px] font-bold text-gray-400 uppercase mb-1 block ml-1">Medio de Pago</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[{ v: 'efectivo', l: 'Efectivo' }, { v: 'transferencia', l: 'Transf.' }, { v: 'tarjeta', l: 'Tarjeta' }].map(({ v, l }) => (
-                    <button key={v} onClick={() => setSaleData({ ...saleData, method: v })} className={`py-3 rounded-xl border-2 font-bold text-xs transition-all ${saleData.method === v ? 'border-fresco bg-[#F0FAF6] text-[#17A06D]' : 'border-gray-100 text-gray-400'}`}>{l}</button>
-                  ))}
-                </div>
-              </div>
-              <button onClick={handleManualSale} disabled={saving} className="w-full bg-fresco text-white py-4 rounded-2xl font-bold text-lg hover:bg-[#17A06D] transition-all shadow-lg shadow-[#E8F7F1] mt-4 active:scale-95 disabled:opacity-50">
-                {saving ? <Loader2 className="animate-spin mx-auto" /> : 'Confirmar Venta'}
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* PUNTO DE VENTA: venta de mostrador con los productos del menú (components/PosModal.tsx) */}
+      {showSaleModal && restaurantId && (
+        <PosModal
+          restaurantId={restaurantId}
+          shiftId={currentShift?.id ?? null}
+          onClose={() => setShowSaleModal(false)}
+          onSaved={(order) => { setOrders((prev: any[]) => [order, ...prev]); setShowSaleModal(false); }}
+        />
       )}
 
       {/* MODAL: GASTO */}

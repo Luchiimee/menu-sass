@@ -1,0 +1,227 @@
+'use client';
+
+// Punto de venta de mostrador (Caja → Venta), estilo caja de comida rápida: se tocan los productos del menú,
+// se arma el ticket, se elige cómo paga (con vuelto si es en efectivo) y se guarda como pedido "mostrador"
+// con sus productos. Así suma en la Caja y aparece en Rentabilidad con su costo (lib/posCart.ts).
+import { useEffect, useMemo, useState } from 'react';
+import { createBrowserClient } from '@supabase/ssr';
+import { Loader2, Minus, Plus, Search, X, Pencil } from 'lucide-react';
+import { addLine, changeQty, ticketTotal, changeDue, quickPayAmounts, toOrderItems, type PosLine } from '@/lib/posCart';
+
+type Variation = { label?: string; price?: number | string };
+type Product = { id: string; name: string; price: number | string | null; category_id: string | null; variations: Variation[] | null; is_available: boolean | null; image_url: string | null };
+type Category = { id: string; name: string; sort_order: number | null };
+
+const METHODS = [
+  { v: 'efectivo', l: 'Efectivo' },
+  { v: 'transferencia', l: 'Transferencia' },
+  { v: 'tarjeta', l: 'Tarjeta' },
+  { v: 'mercadopago', l: 'Mercado Pago' },
+];
+const fp = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
+const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+
+export default function PosModal({ restaurantId, shiftId, onClose, onSaved }: {
+  restaurantId: string;
+  shiftId: string | null;
+  onClose: () => void;
+  onSaved: (order: Record<string, unknown>) => void;
+}) {
+  const supabase = useMemo(() => createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!), []);
+  const [products, setProducts] = useState<Product[] | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [cat, setCat] = useState<string>('all');
+  const [search, setSearch] = useState('');
+  const [lines, setLines] = useState<PosLine[]>([]);
+  const [method, setMethod] = useState('efectivo');
+  const [paidWith, setPaidWith] = useState('');
+  const [customer, setCustomer] = useState('');
+  const [pickVariations, setPickVariations] = useState<Product | null>(null);
+  const [manual, setManual] = useState<{ name: string; price: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const [{ data: prods }, { data: cats }] = await Promise.all([
+        supabase.from('products').select('id, name, price, category_id, variations, is_available, image_url').eq('restaurant_id', restaurantId).order('name'),
+        supabase.from('categories').select('id, name, sort_order').eq('restaurant_id', restaurantId).order('sort_order', { ascending: true }),
+      ]);
+      setProducts(((prods ?? []) as Product[]).filter((p) => p.is_available !== false));
+      setCategories((cats ?? []) as Category[]);
+    })();
+  }, [supabase, restaurantId]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (products ?? []).filter((p) => (cat === 'all' || p.category_id === cat) && (!q || p.name.toLowerCase().includes(q)));
+  }, [products, cat, search]);
+  const usedCats = useMemo(() => categories.filter((c) => (products ?? []).some((p) => p.category_id === c.id)), [categories, products]);
+
+  const total = ticketTotal(lines);
+  const paid = paidWith.trim() === '' ? null : num(paidWith.replace(',', '.'));
+  const vuelto = method === 'efectivo' ? changeDue(total, paid) : null;
+  const canConfirm = lines.length > 0 && total > 0 && !saving && (method !== 'efectivo' || vuelto == null || vuelto >= 0);
+
+  const variationsOf = (p: Product) => (Array.isArray(p.variations) ? p.variations : []).filter((v) => num(v?.price) > 0);
+  function tapProduct(p: Product) {
+    const vars = variationsOf(p);
+    if (vars.length > 0) { setPickVariations(p); return; }
+    setLines((l) => addLine(l, p.id, p.name, num(p.price)));
+  }
+
+  async function confirm() {
+    if (!canConfirm) return;
+    setSaving(true); setError(null);
+    const { data, error: err } = await supabase.from('orders').insert({
+      restaurant_id: restaurantId,
+      total,
+      order_type: 'mostrador',
+      customer_name: customer.trim() || 'Mostrador',
+      payment_method: method,
+      status: 'completado',
+      items: toOrderItems(lines),
+      shift_id: shiftId,
+    }).select().single();
+    setSaving(false);
+    if (err || !data) { setError('No se pudo guardar la venta. Revisá la conexión.'); return; }
+    onSaved(data as Record<string, unknown>);
+  }
+
+  return (
+    <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-stretch md:items-center justify-center md:p-4">
+      <div className="bg-white w-full max-w-6xl md:rounded-[28px] shadow-2xl flex flex-col md:flex-row overflow-hidden md:h-[90vh]">
+        {/* PRODUCTOS */}
+        <div className="flex-1 flex flex-col min-h-0 border-b md:border-b-0 md:border-r border-gray-100">
+          <div className="p-4 flex items-center gap-3 border-b border-gray-100">
+            <h2 className="text-lg font-black shrink-0">Nueva venta</h2>
+            <div className="relative flex-1">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar producto" className="w-full pl-8 pr-3 py-2 bg-gray-50 rounded-xl text-sm outline-none focus:ring-2 ring-fresco/30" />
+            </div>
+            <button onClick={onClose} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 md:hidden"><X size={18} /></button>
+          </div>
+          <div className="px-4 py-3 flex gap-2 overflow-x-auto scrollbar-hide border-b border-gray-50">
+            {[{ id: 'all', name: 'Todo' }, ...usedCats].map((c) => (
+              <button key={c.id} onClick={() => setCat(c.id)} className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border ${cat === c.id ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200'}`}>{c.name}</button>
+            ))}
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 max-h-[45vh] md:max-h-none">
+            {products == null ? (
+              <div className="flex justify-center py-12"><Loader2 className="animate-spin text-gray-400" /></div>
+            ) : visible.length === 0 ? (
+              <p className="text-center text-sm text-gray-400 py-12">{(products ?? []).length === 0 ? 'Todavía no cargaste productos.' : 'No hay productos con ese nombre.'}</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                {visible.map((p) => {
+                  const vars = variationsOf(p);
+                  const priceLabel = vars.length > 0 ? `desde ${fp(Math.min(...vars.map((v) => num(v.price))))}` : fp(num(p.price));
+                  return (
+                    <button key={p.id} onClick={() => tapProduct(p)} className="text-left p-3 rounded-2xl border border-gray-100 bg-white hover:border-fresco hover:bg-[#F0FAF6] active:scale-95 transition-all min-h-[76px] flex flex-col justify-between">
+                      <span className="text-sm font-bold text-gray-900 leading-tight line-clamp-2">{p.name}</span>
+                      <span className="text-xs font-black text-fresco mt-1">{priceLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <button onClick={() => setManual({ name: '', price: '' })} className="m-4 mt-0 py-2.5 rounded-xl border border-dashed border-gray-300 text-xs font-bold text-gray-500 flex items-center justify-center gap-2 hover:bg-gray-50">
+            <Pencil size={13} /> Monto libre (algo que no está en el menú)
+          </button>
+        </div>
+
+        {/* TICKET Y COBRO */}
+        <div className="w-full md:w-[380px] flex flex-col min-h-0 bg-gray-50/60">
+          <div className="p-4 flex items-center justify-between border-b border-gray-100">
+            <h3 className="text-sm font-black uppercase tracking-widest text-gray-500">Ticket</h3>
+            <button onClick={onClose} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 hidden md:block"><X size={18} /></button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-2 max-h-[25vh] md:max-h-none">
+            {lines.length === 0 && <p className="text-center text-xs text-gray-400 py-8">Tocá los productos para sumarlos.</p>}
+            {lines.map((l) => (
+              <div key={l.key} className="bg-white rounded-xl p-2.5 flex items-center gap-2 border border-gray-100">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-gray-900 truncate">{l.name}</p>
+                  <p className="text-[11px] text-gray-400">{fp(l.price)} c/u</p>
+                </div>
+                <button onClick={() => setLines((x) => changeQty(x, l.key, -1))} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center"><Minus size={14} /></button>
+                <span className="w-6 text-center font-black">{l.quantity}</span>
+                <button onClick={() => setLines((x) => changeQty(x, l.key, 1))} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center"><Plus size={14} /></button>
+                <span className="w-20 text-right text-sm font-black">{fp(l.price * l.quantity)}</span>
+              </div>
+            ))}
+          </div>
+          <div className="p-4 space-y-3 border-t border-gray-100 bg-white">
+            <div className="flex justify-between items-baseline">
+              <span className="text-xs font-black uppercase text-gray-500">Total</span>
+              <span className="text-3xl font-black text-gray-900">{fp(total)}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {METHODS.map((m) => (
+                <button key={m.v} onClick={() => setMethod(m.v)} className={`py-2.5 rounded-xl border-2 font-bold text-xs ${method === m.v ? 'border-fresco bg-[#F0FAF6] text-gray-900' : 'border-gray-100 text-gray-500'}`}>{m.l}</button>
+              ))}
+            </div>
+            {method === 'efectivo' && total > 0 && (
+              <div className="space-y-2">
+                <div className="flex gap-1.5 flex-wrap">
+                  {quickPayAmounts(total).map((n) => (
+                    <button key={n} onClick={() => setPaidWith(String(n))} className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border ${paid === n ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-200 text-gray-600'}`}>{n === total ? 'Justo' : fp(n)}</button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">Paga con $</span>
+                    <input type="number" inputMode="decimal" min={0} value={paidWith} onChange={(e) => setPaidWith(e.target.value)} className="w-full pl-[78px] pr-3 py-2.5 bg-gray-50 rounded-xl font-bold outline-none" />
+                  </div>
+                  {vuelto != null && (
+                    <span className={`text-sm font-black shrink-0 ${vuelto < 0 ? 'text-alert' : 'text-green-600'}`}>{vuelto < 0 ? `Faltan ${fp(-vuelto)}` : `Vuelto ${fp(vuelto)}`}</span>
+                  )}
+                </div>
+              </div>
+            )}
+            <input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Nombre o número (opcional)" className="w-full px-3 py-2.5 bg-gray-50 rounded-xl text-sm outline-none" />
+            {!shiftId && <p className="text-[11px] font-bold text-amber-600">No hay un turno de caja abierto: la venta se guarda igual, pero no entra en ninguna caja.</p>}
+            {error && <p className="text-[11px] font-bold text-alert">{error}</p>}
+            <button onClick={confirm} disabled={!canConfirm} className="w-full bg-fresco text-white py-4 rounded-2xl font-black text-lg shadow-lg disabled:opacity-40 active:scale-95 transition-all">
+              {saving ? <Loader2 className="animate-spin mx-auto" /> : `Cobrar ${total > 0 ? fp(total) : ''}`}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Elegir variación (ej. 1/4 kg, 1/2 kg) */}
+      {pickVariations && (
+        <div className="fixed inset-0 z-[210] bg-black/40 flex items-center justify-center p-4" onClick={() => setPickVariations(null)}>
+          <div className="bg-white rounded-3xl p-5 w-full max-w-xs space-y-2" onClick={(e) => e.stopPropagation()}>
+            <p className="font-black text-gray-900 mb-1">{pickVariations.name}</p>
+            {variationsOf(pickVariations).map((v, i) => {
+              const idx = (pickVariations.variations ?? []).indexOf(v);
+              return (
+                <button key={i} onClick={() => { setLines((l) => addLine(l, `${pickVariations.id}-${idx}`, `${pickVariations.name} (${String(v.label ?? '').trim()})`, num(v.price))); setPickVariations(null); }}
+                  className="w-full flex justify-between items-center p-3 rounded-xl border border-gray-100 hover:border-fresco hover:bg-[#F0FAF6]">
+                  <span className="font-bold text-sm">{String(v.label ?? '').trim() || `Opción ${idx + 1}`}</span>
+                  <span className="font-black text-sm text-fresco">{fp(num(v.price))}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Monto libre */}
+      {manual && (
+        <div className="fixed inset-0 z-[210] bg-black/40 flex items-center justify-center p-4" onClick={() => setManual(null)}>
+          <div className="bg-white rounded-3xl p-5 w-full max-w-xs space-y-3" onClick={(e) => e.stopPropagation()}>
+            <p className="font-black text-gray-900">Monto libre</p>
+            <input value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} placeholder="Concepto (ej. Varios)" className="w-full p-3 bg-gray-50 rounded-xl font-bold outline-none" />
+            <input type="number" inputMode="decimal" value={manual.price} onChange={(e) => setManual({ ...manual, price: e.target.value })} placeholder="Monto" className="w-full p-3 bg-gray-50 rounded-xl font-bold outline-none" />
+            <button disabled={num(manual.price) <= 0}
+              onClick={() => { setLines((l) => addLine(l, `manual-${Date.now()}`, manual.name.trim() || 'Varios', num(manual.price))); setManual(null); }}
+              className="w-full bg-gray-900 text-white py-3 rounded-xl font-bold disabled:opacity-40">Agregar al ticket</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
