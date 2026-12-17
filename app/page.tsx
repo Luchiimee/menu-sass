@@ -1,11 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useEffect, type MouseEvent as ReactMouseEvent } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import PromoBanner from "@/components/PromoBanner";
-import PromoLoginModal from "@/components/PromoLoginModal";
-import PromoCounter from "@/components/PromoCounter";
 import { PLAN_PRICES, PLAN_ORIGINAL_PRICES, formatARS } from "@/lib/plans";
 import { RUBROS, RUBRO_PATH } from "@/lib/rubros";
 import {
@@ -18,16 +15,6 @@ import {
   UtensilsCrossed, Search, Link2, Palette, Share2, CalendarDays, Scale, IceCream, Info
 } from "lucide-react";
 
-// Promo de noviembre 2026: la franja se oculta sola después de esta fecha (hora Argentina, UTC-3).
-// Se compara en un efecto del cliente (no en el render) para que servidor y cliente rendericen lo mismo.
-const PROMO_NOV_2026_ENDS_AT = Date.parse("2026-11-30T23:59:59-03:00");
-const PROMO_NOV_2026_CLOSED_KEY = "promo_nov_2026_closed";
-
-// Modal de la promo en los botones que llevan a /login: después de esta fecha (hora Argentina, UTC-3) o si el
-// visitante ya eligió "Ya tengo cuenta" (promo_login_modal_seen), esos botones navegan directo a /login.
-// Se compara en un efecto del cliente (no en el render) para que servidor y cliente rendericen lo mismo.
-const PROMO_LOGIN_MODAL_ENDS_AT = Date.parse("2026-12-31T23:59:59-03:00");
-const PROMO_LOGIN_MODAL_SEEN_KEY = "promo_login_modal_seen";
 
 
 // 1. Tipamos el objeto de las galerías
@@ -464,15 +451,8 @@ export default function LandingPage() {
   const [selectedPlan, setSelectedPlan] = useState<'light' | 'plus'>('light');
   const [showWhatsAppSim, setShowWhatsAppSim] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
-  // Arranca visible (servidor y cliente renderizan lo mismo: no hay diferencia de hidratación ni salto de la navbar).
-  // El efecto de abajo (solo cliente) la oculta si ya pasó la fecha límite o si el visitante la cerró.
-  const [showPromo, setShowPromo] = useState(true);
   const [activeMode, setActiveMode] = useState<'delivery' | 'takeaway' | 'mesa'>('delivery');
   const [activeBusinessType, setActiveBusinessType] = useState<'gastronomia' | 'kiosco' | 'dietetica'>('gastronomia');
-  // Modal de la promo en los botones a /login. Arranca inactivo (servidor y cliente renderizan lo mismo, con el
-  // href normal); el efecto (solo cliente) lo activa si todavía no pasó la fecha límite.
-  const [promoLoginActive, setPromoLoginActive] = useState(false);
-  const [promoLoginOpen, setPromoLoginOpen] = useState(false);
 
   useEffect(() => {
     const isStandalone = (window.navigator as any).standalone
@@ -486,67 +466,6 @@ export default function LandingPage() {
       }
     }
   }, [router]);
-
-  useEffect(() => {
-    setPromoLoginActive(Date.now() <= PROMO_LOGIN_MODAL_ENDS_AT);
-  }, []);
-
-  // Los botones a /login abren el modal, salvo que ya haya elegido "Ya tengo cuenta" o pasó la fecha límite
-  // (navegan directo como siempre). Clic con Ctrl/Cmd/Shift/Alt o botón del medio: navegación normal.
-  // Sin localStorage (bloqueado): se muestra el modal igual.
-  const handleLoginCta = (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    if (!promoLoginActive) return;
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    let seen = false;
-    try {
-      seen = localStorage.getItem(PROMO_LOGIN_MODAL_SEEN_KEY) === "1";
-    } catch {
-      /* sin localStorage: se muestra el modal igual */
-    }
-    if (seen) return;
-    e.preventDefault();
-    setPromoLoginOpen(true);
-  };
-  const markPromoLoginSeen = () => {
-    try {
-      localStorage.setItem(PROMO_LOGIN_MODAL_SEEN_KEY, "1");
-    } catch {
-      /* sin localStorage: no se recuerda */
-    }
-  };
-
-  // Franja de la promo: se oculta si ya pasó la fecha límite o si el visitante la cerró.
-  useEffect(() => {
-    if (Date.now() > PROMO_NOV_2026_ENDS_AT) {
-      setShowPromo(false);
-      return;
-    }
-    let closed = false;
-    try {
-      closed = localStorage.getItem(PROMO_NOV_2026_CLOSED_KEY) === "1";
-    } catch {
-      /* sin localStorage (bloqueado): se muestra igual */
-    }
-    if (closed) {
-      setShowPromo(false);
-      return;
-    }
-    // Si la página queda abierta hasta la fecha límite, se oculta sola
-    const ms = PROMO_NOV_2026_ENDS_AT - Date.now();
-    if (ms > 0 && ms < 2147483647) {
-      const t = setTimeout(() => setShowPromo(false), ms);
-      return () => clearTimeout(t);
-    }
-  }, []);
-
-  const closePromo = () => {
-    setShowPromo(false);
-    try {
-      localStorage.setItem(PROMO_NOV_2026_CLOSED_KEY, "1");
-    } catch {
-      /* sin localStorage: se cierra solo en esta visita */
-    }
-  };
 
   useEffect(() => {
     setActiveStep(0);
@@ -648,11 +567,8 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-paper font-sans text-gray-900 selection:bg-fresco/10 overflow-x-hidden">
-      {/* --- FRANJA PROMOCIONAL (fija, arriba de la navbar) --- */}
-      {showPromo && <PromoBanner onClose={closePromo} />}
-
      {/* --- NAVBAR RESPONSIVE CON LINKS --- */}
-      <nav className={`fixed ${showPromo ? "top-11" : "top-0"} w-full z-[100] bg-paper/80 backdrop-blur-xl border-b border-gray-100 transition-[top] duration-200`}>
+      <nav className={`fixed top-0 w-full z-[100] bg-paper/80 backdrop-blur-xl border-b border-gray-100`}>
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
           <Link href="/" className="flex items-center">
             <Image src="/logo-snappy-completo.svg" alt="Snappy" width={129} height={45} className="h-[45px] w-auto" />
@@ -662,10 +578,10 @@ export default function LandingPage() {
           <div className="hidden md:flex items-center gap-8">
             <Link href="#negocios" className="text-sm font-bold text-gray-500 hover:text-black transition uppercase tracking-widest">Funcionalidades</Link>
             <Link href="#planes" className="text-sm font-bold text-gray-500 hover:text-black transition uppercase tracking-widest">Precios</Link>
-            <Link href="/login" onClick={handleLoginCta} className="text-sm font-bold text-gray-600 hover:text-black transition uppercase tracking-widest">Iniciar Sesión</Link>
+            <Link href="/login" className="text-sm font-bold text-gray-600 hover:text-black transition uppercase tracking-widest">Iniciar Sesión</Link>
             <Link
               href="/login"
-              onClick={handleLoginCta}
+             
               className="bg-black text-white px-6 py-3 rounded-full text-sm font-bold hover:bg-gray-800 transition shadow-lg flex items-center gap-2"
             >
               Prueba Gratis <ArrowRight size={16} />
@@ -691,13 +607,13 @@ export default function LandingPage() {
               Precios
             </Link>
             <hr className="w-full border-gray-200" />
-            <Link href="/login" className="text-lg font-black uppercase tracking-widest text-gray-900 text-center" onClick={(e) => { handleLoginCta(e); setIsMenuOpen(false); }}>
+            <Link href="/login" className="text-lg font-black uppercase tracking-widest text-gray-900 text-center" onClick={() => setIsMenuOpen(false)}>
               Iniciar Sesión
             </Link>
             <Link 
               href="/login" 
               className="w-full bg-black text-white text-center py-5 rounded-[2rem] font-black uppercase text-xs tracking-[0.2em] shadow-xl"
-              onClick={(e) => { handleLoginCta(e); setIsMenuOpen(false); }}
+              onClick={() => setIsMenuOpen(false)}
             >
               Empezar Ahora
             </Link>
@@ -709,20 +625,6 @@ export default function LandingPage() {
       <section className="pt-40 pb-20 px-6 relative overflow-hidden">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <div className="text-center lg:text-left z-10">
-            {/* Pastilla de la promo: visible mientras se vea la franja (mismo estado showPromo → misma fecha límite) */}
-            {showPromo && (
-              <div className="mb-3">
-                <Link
-                  href="#faq"
-                  className="inline-flex max-w-full items-center gap-2 bg-white border border-gray-200 shadow-sm px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-gray-600 hover:border-[#ffcc03] transition-colors"
-                >
-                  <span className="w-2 h-2 rounded-full bg-[#ffcc03] animate-pulse shrink-0"></span>
-                  Promo noviembre · 5 remeras para tu equipo
-                </Link>
-              </div>
-            )}
-            {/* Contador de lugares de la promo: se oculta después del 2026-12-31 23:59:59 -03:00 (cierre de la promo) */}
-            <PromoCounter endsAt={PROMO_LOGIN_MODAL_ENDS_AT} />
             <div className="inline-flex items-center gap-2 bg-white border border-gray-200 shadow-sm px-4 py-1.5 rounded-full text-xs font-bold mb-8 text-gray-600">
               <span className="w-2 h-2 rounded-full bg-fresco animate-pulse"></span>{" "}
               🚀 Para gastronomía, kioscos, dietéticas y más
@@ -742,7 +644,7 @@ export default function LandingPage() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
               <Link
                 href="/login"
-                onClick={handleLoginCta}
+               
                 className="bg-black text-white px-8 py-4 rounded-full font-bold text-lg hover:bg-gray-800 transition shadow-xl flex items-center justify-center gap-2"
               >
                 Empezar Ahora <Zap size={20} fill="currentColor" />
@@ -1739,7 +1641,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-3 text-sm font-bold text-gray-700"><CheckCircle2 className="text-fresco" size={22}/> Pedidos y reservas integrados desde el menú</div>
         </div>
 
-        <Link href="/login" onClick={handleLoginCta} className="inline-flex items-center gap-1 bg-black text-white px-10 py-5 rounded-[2rem] font-black text-xs uppercase tracking-widest shadow-lg hover:bg-gray-800 hover:-translate-y-1 transition-all active:scale-95">
+        <Link href="/login" className="inline-flex items-center gap-1 bg-black text-white px-10 py-5 rounded-[2rem] font-black text-xs uppercase tracking-widest shadow-lg hover:bg-gray-800 hover:-translate-y-1 transition-all active:scale-95">
           QUIERO ESTE DISEÑO <Zap size={18} fill="currentColor"/>
         </Link>
         <Link href="/demo" className="inline-flex items-center justify-center gap-2 border-2 border-gray-200 text-gray-400 px-10 py-4 rounded-[2rem] font-black text-xs uppercase tracking-widest hover:border-black hover:text-black transition-all w-full">
@@ -1818,7 +1720,7 @@ export default function LandingPage() {
                   <span>Pedidos directos a WhatsApp</span>
                 </li>
               </ul>
-              <Link href="/login" onClick={handleLoginCta} className="block w-full py-3 rounded-xl border-2 border-ink text-ink text-center font-bold hover:bg-ink hover:text-white transition text-sm">Prueba 14 días gratis</Link>
+              <Link href="/login" className="block w-full py-3 rounded-xl border-2 border-ink text-ink text-center font-bold hover:bg-ink hover:text-white transition text-sm">Prueba 14 días gratis</Link>
             </div>
 
             {/* Plan 2: GO */}
@@ -1889,7 +1791,7 @@ export default function LandingPage() {
                   <span><b>Delivery por zonas</b></span>
                 </li>
               </ul>
-              <Link href="/login" onClick={handleLoginCta} className="block w-full py-3 rounded-xl bg-fresco text-white text-center font-bold hover:bg-fresco/90 transition text-sm">Prueba 14 días gratis</Link>
+              <Link href="/login" className="block w-full py-3 rounded-xl bg-fresco text-white text-center font-bold hover:bg-fresco/90 transition text-sm">Prueba 14 días gratis</Link>
             </div>
 
             {/* Plan 3: Plus */}
@@ -1950,7 +1852,7 @@ export default function LandingPage() {
               </ul>
               <Link
                 href="/login"
-                onClick={handleLoginCta}
+               
                 className="block w-full py-3 rounded-xl bg-fresco text-white text-center font-bold hover:bg-fresco/90 transition text-sm"
               >
                 Prueba 14 días gratis
@@ -2000,7 +1902,7 @@ export default function LandingPage() {
               </p>
 
               <div className="flex flex-wrap gap-3">
-                <Link href="/login" onClick={handleLoginCta} className="inline-flex items-center gap-2 px-6 py-3 bg-fresco text-white font-black text-sm uppercase tracking-wide rounded-2xl hover:bg-fresco transition-colors shadow-lg shadow-fresco/40">
+                <Link href="/login" className="inline-flex items-center gap-2 px-6 py-3 bg-fresco text-white font-black text-sm uppercase tracking-wide rounded-2xl hover:bg-fresco transition-colors shadow-lg shadow-fresco/40">
                   Crear mi SnappyLinks <ArrowRight size={16} />
                 </Link>
                 <a
@@ -2095,22 +1997,6 @@ export default function LandingPage() {
               {
                 q: "¿Puedo cancelar?",
                 a: "Sí, en cualquier momento desde tu panel de ajustes sin complicaciones.",
-              },
-              {
-                q: "¿Cómo me gano las 5 remeras?",
-                a: "Entran los primeros 10 negocios registrados en noviembre que abonen su primera suscripción: gana el que paga primero. El cobro se hace al terminar los 14 días gratis; si cargás la tarjeta antes, se debita ese día, y si la cargás después, se debita apenas la cargás. Después te contactamos para coordinar nombres y logo; las remeras llegan en 5 a 10 días, sin costo.",
-              },
-              {
-                q: "Me registré en noviembre pero mi primer cobro es en diciembre, ¿entro?",
-                a: "Sí, si abonás hasta el 15/12. Si hay lugar, tu pago te da el cupo; si alguien registrado antes no abona, el lugar pasa a quien sí abone.",
-              },
-              {
-                q: "¿Y si no llego a los 10?",
-                a: "Cuando abones tu primera suscripción, te avisamos por email que quedaste seleccionado para la promo de 4 remeras: te las ganás al abonar tu tercer cobro mensual y te contactamos para coordinar. Válida para registros hasta el 31/12.",
-              },
-              {
-                q: "¿Qué condiciones tiene la promo de remeras?",
-                a: "Son 5 remeras por negocio en la promo de noviembre y 4 en la de fin de año, en total y sin importar el talle: los talles los elegís vos cuando coordinemos. Se hace un único envío por negocio, solo dentro de Argentina, sin costo para vos. Para el diseño necesitamos que nos mandes tu logo en buena calidad (idealmente vectorial o PNG grande) y los nombres que quieras estampar. El premio se otorga con el pago de la suscripción aprobado y no reembolsado ni contracargado. Nos comunicamos con vos después del pago; si no coordinamos en un plazo razonable, podemos reasignar el lugar.",
               },
             ].map((faq, i) => (
               <div
@@ -2273,8 +2159,6 @@ export default function LandingPage() {
         </span>
       </a>
 
-      {/* --- MODAL DE LA PROMO (botones a /login) --- */}
-      <PromoLoginModal open={promoLoginOpen} onClose={() => setPromoLoginOpen(false)} onHaveAccount={markPromoLoginSeen} />
     </div>
   );
 }
