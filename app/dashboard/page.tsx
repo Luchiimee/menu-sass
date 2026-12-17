@@ -260,6 +260,12 @@ const deleteCoupon = async (id: string) => {
         alert("Error al eliminar el cupón");
     }
 };
+// Pausar / reactivar: un cupón pausado no se puede usar en el carrito (el cobro filtra is_active)
+const toggleCouponActive = async (c: any) => {
+    const next = c.is_active === false;
+    const { error } = await supabase.from('coupons').update({ is_active: next }).eq('id', c.id);
+    if (!error) setCoupons(coupons.map(x => x.id === c.id ? { ...x, is_active: next } : x));
+};
 const handleDeleteClick = (id: string) => {
     setCouponPendingDelete(id);
     setShowDeleteConfirm(true);
@@ -602,8 +608,13 @@ const PhoneWarningBanner = () => {
                     <tr key={c.id} className="group hover:bg-gray-50/50 transition-colors">
                       <td className="py-4 px-2 font-black text-xs text-gray-900 italic">{c.code}</td>
                       <td className="py-4 px-2 text-brasa font-black text-xs">-{c.discount_percent}%</td>
-                      <td className="py-4 px-2 text-[9px] text-gray-500 font-bold uppercase">{new Date(c.starts_at).toLocaleDateString()} al {c.expires_at ? new Date(c.expires_at).toLocaleDateString() : '∞'}</td>
-                      <td className="py-4 px-2 text-right">
+                      <td className="py-4 px-2 text-[9px] text-gray-500 font-bold uppercase">{new Date(c.starts_at).toLocaleDateString()} al {c.expires_at ? new Date(c.expires_at).toLocaleDateString() : '∞'}{c.is_active === false && <span className="ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Pausado</span>}</td>
+                      <td className="py-4 px-2 text-right whitespace-nowrap">
+                        {!(c.expires_at && new Date(c.expires_at).getTime() < Date.now()) && (
+                          <button onClick={() => toggleCouponActive(c)} className={`px-2 py-1 text-[9px] font-black uppercase rounded-lg transition-colors ${c.is_active === false ? 'text-fresco hover:bg-fresco/10' : 'text-gray-400 hover:text-gray-700 hover:bg-gray-100'}`}>
+                            {c.is_active === false ? 'Reactivar' : 'Pausar'}
+                          </button>
+                        )}
                         <button onClick={() => handleDeleteClick(c.id)} className="p-2 text-gray-300 hover:text-alert transition-colors">
                           <Trash2 size={16} />
                         </button>
