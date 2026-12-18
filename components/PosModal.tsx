@@ -12,7 +12,7 @@ type Variation = { label?: string; price?: number | string };
 type Product = { id: string; name: string; price: number | string | null; category_id: string | null; variations: Variation[] | null; is_available: boolean | null; image_url: string | null };
 type Category = { id: string; name: string; sort_order: number | null };
 // Adicionales del menú (Mis Productos → Adicionales) y a qué productos están asignados
-type Extra = { id: string; name: string; price: number | string; is_available: boolean | null; product_extras: { product_id: string }[] | null };
+type Extra = { id: string; name: string; price: number | string; is_available: boolean | null; category: string | null; product_extras: { product_id: string }[] | null };
 // Producto ya elegido (con su variación, si tiene) esperando que se marquen los adicionales
 type PendingItem = { productId: string; id: string; name: string; price: number };
 
@@ -63,9 +63,10 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPr
       const [{ data: prods }, { data: cats }, { data: exs }] = await Promise.all([
         supabase.from('products').select('id, name, price, category_id, variations, is_available, image_url').eq('restaurant_id', restaurantId).order('name'),
         supabase.from('categories').select('id, name, sort_order').eq('restaurant_id', restaurantId).order('sort_order', { ascending: true }),
-        supabase.from('extras').select('id, name, price, is_available, product_extras (product_id)').eq('restaurant_id', restaurantId).order('name'),
+        supabase.from('extras').select('id, name, price, is_available, category, product_extras (product_id)').eq('restaurant_id', restaurantId).order('name'),
       ]);
-      setExtras(((exs ?? []) as Extra[]).filter((e) => e.is_available !== false));
+      // Sin los sabores de heladería (adicionales con categoría): se eligen al armar el pote, no como agregado
+      setExtras(((exs ?? []) as Extra[]).filter((e) => e.is_available !== false && !e.category));
       setProducts(((prods ?? []) as Product[]).filter((p) => p.is_available !== false));
       setCategories((cats ?? []) as Category[]);
     })();
