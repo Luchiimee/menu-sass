@@ -8,13 +8,15 @@ import { createBrowserClient } from '@supabase/ssr';
 import { Loader2, Minus, Plus, Search, X, Pencil, Printer, CheckCircle2 } from 'lucide-react';
 import { addLine, changeQty, ticketTotal, changeDue, quickPayAmounts, toOrderItems, unitPrice, type PosLine, type PosExtra } from '@/lib/posCart';
 
-type Variation = { label?: string; price?: number | string };
+// Heladería: cada tamaño (¼, ½, 1 kg) trae min_flavors / max_flavors (components/templates/ice/iceCream.ts)
+type Variation = { label?: string; price?: number | string; min_flavors?: number | string; max_flavors?: number | string };
 type Product = { id: string; name: string; price: number | string | null; category_id: string | null; variations: Variation[] | null; is_available: boolean | null; image_url: string | null };
 type Category = { id: string; name: string; sort_order: number | null };
 // Adicionales del menú (Mis Productos → Adicionales) y a qué productos están asignados
 type Extra = { id: string; name: string; price: number | string; is_available: boolean | null; category: string | null; product_extras: { product_id: string }[] | null };
 // Producto ya elegido (con su variación, si tiene) esperando que se marquen los adicionales
-type PendingItem = { productId: string; id: string; name: string; price: number };
+// flavors: es un tamaño de helado y se eligen sabores (de min a max) en vez de adicionales
+type PendingItem = { productId: string; id: string; name: string; price: number; flavors?: { min: number; max: number } };
 
 // Para la comanda: se guarda en orders.notes y se imprime en el ticket
 export const POS_SERVE = [
@@ -65,8 +67,8 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPr
         supabase.from('categories').select('id, name, sort_order').eq('restaurant_id', restaurantId).order('sort_order', { ascending: true }),
         supabase.from('extras').select('id, name, price, is_available, category, product_extras (product_id)').eq('restaurant_id', restaurantId).order('name'),
       ]);
-      // Sin los sabores de heladería (adicionales con categoría): se eligen al armar el pote, no como agregado
-      setExtras(((exs ?? []) as Extra[]).filter((e) => e.is_available !== false && !e.category));
+      // Adicionales y sabores de heladería (los sabores tienen categoría y solo se ofrecen al elegir el tamaño del helado)
+      setExtras(((exs ?? []) as Extra[]).filter((e) => e.is_available !== false));
       setProducts(((prods ?? []) as Product[]).filter((p) => p.is_available !== false));
       setCategories((cats ?? []) as Category[]);
     })();
@@ -84,15 +86,20 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPr
   const canConfirm = lines.length > 0 && total > 0 && !saving && (method !== 'efectivo' || vuelto == null || vuelto >= 0);
 
   const variationsOf = (p: Product) => (Array.isArray(p.variations) ? p.variations : []).filter((v) => num(v?.price) > 0);
-  const extrasOf = (productId: string) => extras.filter((e) => (e.product_extras ?? []).some((pe) => pe.product_id === productId));
-  // Con adicionales asignados se abre la ventana para marcarlos; si no, va directo al ticket
+  const linkedTo = (productId: string) => extras.filter((e) => (e.product_extras ?? []).some((pe) => pe.product_id === productId));
+  // Adicionales: los vinculados sin categoría. Sabores de helado: todos los vinculados al helado (como el menú).
+  const optionsFor = (item: Pick<PendingItem, 'productId' | 'flavors'>) =>
+    item.flavors ? linkedTo(item.productId) : linkedTo(item.productId).filter((e) => !e.category);
+  const pickedTotal = Object.values(pendingQty).reduce((a, b) => a + b, 0);
+  // Con adicionales (o sabores) se abre la ventana para marcarlos; si no, va directo al ticket
   function addItem(item: PendingItem) {
-    if (extrasOf(item.productId).length > 0) { setPending(item); setPendingQty({}); return; }
+    if (optionsFor(item).length > 0) { setPending(item); setPendingQty({}); return; }
     setLines((l) => addLine(l, item.id, item.name, item.price));
   }
   function confirmPending() {
     if (!pending) return;
-    const chosen: PosExtra[] = extrasOf(pending.productId)
+    if (pending.flavors && pickedTotal < pending.flavors.min) return;
+    const chosen: PosExtra[] = optionsFor(pending)
       .map((e) => ({ id: e.id, name: e.name, price: num(e.price), quantity: pendingQty[e.id] ?? 0 }))
       .filter((e) => e.quantity > 0);
     setLines((l) => addLine(l, pending.id, pending.name, pending.price, chosen));
@@ -245,7 +252,9 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPr
             {variationsOf(pickVariations).map((v, i) => {
               const idx = (pickVariations.variations ?? []).indexOf(v);
               return (
-                <button key={i} onClick={() => { addItem({ productId: pickVariations.id, id: `${pickVariations.id}-${idx}`, name: `${pickVariations.name} (${String(v.label ?? '').trim()})`, price: num(v.price) }); setPickVariations(null); }}
+                <button key={i} onClick={() => { const maxF = Math.floor(num(v.max_flavors));
+                  const flavors = maxF > 0 ? { max: maxF, min: Math.min(maxF, Math.max(1, Math.floor(num(v.min_flavors)) || 1)) } : undefined;
+                  addItem({ productId: pickVariations.id, id: `${pickVariations.id}-${idx}`, name: `${pickVariations.name} (${String(v.label ?? '').trim()})`, price: num(v.price), flavors }); setPickVariations(null); }}
                   className="w-full flex justify-between items-center p-3 rounded-xl border border-gray-100 hover:border-fresco hover:bg-[#F0FAF6]">
                   <span className="font-bold text-sm">{String(v.label ?? '').trim() || `Opción ${idx + 1}`}</span>
                   <span className="font-black text-sm text-fresco">{fp(num(v.price))}</span>
@@ -264,25 +273,30 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPr
               <p className="font-black text-gray-900">{pending.name}</p>
               <span className="font-black text-sm text-fresco shrink-0">{fp(pending.price)}</span>
             </div>
-            <p className="text-[11px] font-black uppercase tracking-widest text-gray-400">Adicionales</p>
+            <p className="text-[11px] font-black uppercase tracking-widest text-gray-400">
+              {pending.flavors ? `Sabores · ${pickedTotal} de ${pending.flavors.max}${pending.flavors.min > 1 ? ` (mínimo ${pending.flavors.min})` : ''}` : 'Adicionales'}
+            </p>
             <div className="space-y-2 max-h-[45vh] overflow-y-auto">
-              {extrasOf(pending.productId).map((e) => {
+              {optionsFor(pending).map((e) => {
                 const q = pendingQty[e.id] ?? 0;
+                const full = !!pending.flavors && pickedTotal >= pending.flavors.max;
                 return (
                   <div key={e.id} className={`flex items-center gap-2 p-2.5 rounded-xl border ${q > 0 ? 'border-fresco bg-[#F0FAF6]' : 'border-gray-100'}`}>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-gray-900 truncate">{e.name}</p>
-                      <p className="text-[11px] font-bold text-gray-400">+{fp(num(e.price))}</p>
+                      {num(e.price) > 0 && <p className="text-[11px] font-bold text-gray-400">+{fp(num(e.price))}</p>}
                     </div>
                     <button onClick={() => setPendingQty((m) => ({ ...m, [e.id]: Math.max(0, q - 1) }))} disabled={q === 0} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center disabled:opacity-30"><Minus size={14} /></button>
                     <span className="w-5 text-center font-black">{q}</span>
-                    <button onClick={() => setPendingQty((m) => ({ ...m, [e.id]: Math.min(20, q + 1) }))} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center"><Plus size={14} /></button>
+                    <button onClick={() => !full && setPendingQty((m) => ({ ...m, [e.id]: Math.min(20, q + 1) }))} disabled={full} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center disabled:opacity-30"><Plus size={14} /></button>
                   </div>
                 );
               })}
             </div>
-            <button onClick={confirmPending} className="w-full bg-gray-900 text-white py-3 rounded-xl font-bold">
-              Agregar {fp(pending.price + extrasOf(pending.productId).reduce((s, e) => s + num(e.price) * (pendingQty[e.id] ?? 0), 0))}
+            <button onClick={confirmPending} disabled={!!pending.flavors && pickedTotal < pending.flavors.min} className="w-full bg-gray-900 text-white py-3 rounded-xl font-bold disabled:opacity-40">
+              {pending.flavors && pickedTotal < pending.flavors.min
+                ? `Elegí ${pending.flavors.min - pickedTotal} ${pending.flavors.min - pickedTotal === 1 ? 'sabor' : 'sabores'} más`
+                : `Agregar ${fp(pending.price + optionsFor(pending).reduce((s, e) => s + num(e.price) * (pendingQty[e.id] ?? 0), 0))}`}
             </button>
           </div>
         </div>
