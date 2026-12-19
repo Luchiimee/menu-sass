@@ -10,8 +10,10 @@ import { addLine, changeQty, ticketTotal, changeDue, quickPayAmounts, toOrderIte
 
 // Heladería: cada tamaño (¼, ½, 1 kg) trae min_flavors / max_flavors (components/templates/ice/iceCream.ts)
 type Variation = { label?: string; price?: number | string; min_flavors?: number | string; max_flavors?: number | string };
-type Product = { id: string; name: string; price: number | string | null; category_id: string | null; variations: Variation[] | null; is_available: boolean | null; image_url: string | null };
-type Category = { id: string; name: string; sort_order: number | null };
+type Product = { id: string; name: string; price: number | string | null; category_id: string | null; variations: Variation[] | null; is_available: boolean | null; image_url: string | null; menu_kind: string | null };
+type Category = { id: string; name: string; sort_order: number | null; menu_kind: string | null };
+// Carta de heladería y carta de gastronomía conviven en la base: se vende solo la de la plantilla activa (igual que lib/publicMenu.ts)
+const ICE_TEMPLATES = ['icecream-v1', 'icecream-grid'];
 // Adicionales del menú (Mis Productos → Adicionales) y a qué productos están asignados
 type Extra = { id: string; name: string; price: number | string; is_available: boolean | null; category: string | null; product_extras: { product_id: string }[] | null };
 // Producto ya elegido (con su variación, si tiene) esperando que se marquen los adicionales
@@ -62,15 +64,17 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPr
 
   useEffect(() => {
     (async () => {
-      const [{ data: prods }, { data: cats }, { data: exs }] = await Promise.all([
-        supabase.from('products').select('id, name, price, category_id, variations, is_available, image_url').eq('restaurant_id', restaurantId).order('name'),
-        supabase.from('categories').select('id, name, sort_order').eq('restaurant_id', restaurantId).order('sort_order', { ascending: true }),
+      const [{ data: prods }, { data: cats }, { data: exs }, { data: rest }] = await Promise.all([
+        supabase.from('products').select('id, name, price, category_id, variations, is_available, image_url, menu_kind').eq('restaurant_id', restaurantId).order('name'),
+        supabase.from('categories').select('id, name, sort_order, menu_kind').eq('restaurant_id', restaurantId).order('sort_order', { ascending: true }),
         supabase.from('extras').select('id, name, price, is_available, category, product_extras (product_id)').eq('restaurant_id', restaurantId).order('name'),
+        supabase.from('restaurants').select('template_id').eq('id', restaurantId).maybeSingle(),
       ]);
+      const isIce = ICE_TEMPLATES.includes(String(rest?.template_id ?? ''));
       // Adicionales y sabores de heladería (los sabores tienen categoría y solo se ofrecen al elegir el tamaño del helado)
       setExtras(((exs ?? []) as Extra[]).filter((e) => e.is_available !== false));
-      setProducts(((prods ?? []) as Product[]).filter((p) => p.is_available !== false));
-      setCategories((cats ?? []) as Category[]);
+      setProducts(((prods ?? []) as Product[]).filter((p) => p.is_available !== false && (p.menu_kind === 'helado') === isIce));
+      setCategories(((cats ?? []) as Category[]).filter((c) => (c.menu_kind === 'helado') === isIce));
     })();
   }, [supabase, restaurantId]);
 
@@ -268,7 +272,7 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPr
       {/* Adicionales del producto (mismos que en el menú público) */}
       {pending && (
         <div className="fixed inset-0 z-[210] bg-black/40 flex items-center justify-center p-4" onClick={() => setPending(null)}>
-          <div className="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()}>
+          <div className={`bg-white rounded-3xl p-5 w-full space-y-3 ${pending.flavors ? 'max-w-2xl' : 'max-w-sm'}`} onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-baseline gap-3">
               <p className="font-black text-gray-900">{pending.name}</p>
               <span className="font-black text-sm text-fresco shrink-0">{fp(pending.price)}</span>
@@ -276,6 +280,43 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPr
             <p className="text-[11px] font-black uppercase tracking-widest text-gray-400">
               {pending.flavors ? `Sabores · ${pickedTotal} de ${pending.flavors.max}${pending.flavors.min > 1 ? ` (mínimo ${pending.flavors.min})` : ''}` : 'Adicionales'}
             </p>
+            {pending.flavors ? (
+              /* Sabores en cuadrícula, agrupados como en el menú: un toque suma uno, el − saca */
+              <div className="max-h-[55vh] overflow-y-auto space-y-3 pr-1">
+                {Object.entries(optionsFor(pending).reduce((g: Record<string, Extra[]>, e) => {
+                  const k = (e.category || '').trim() || 'Sabores';
+                  (g[k] ||= []).push(e);
+                  return g;
+                }, {})).map(([group, list]) => (
+                  <div key={group}>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">{group}</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                      {list.map((e) => {
+                        const q = pendingQty[e.id] ?? 0;
+                        const full = pickedTotal >= (pending.flavors?.max ?? 0);
+                        return (
+                          <div key={e.id} className="relative">
+                            <button
+                              onClick={() => !full && setPendingQty((m) => ({ ...m, [e.id]: Math.min(20, q + 1) }))}
+                              disabled={full && q === 0}
+                              className={`w-full min-h-[64px] p-2.5 rounded-2xl border-2 text-left text-sm font-bold leading-tight transition-all active:scale-95 disabled:opacity-35 ${q > 0 ? 'border-fresco bg-[#F0FAF6] text-gray-900' : 'border-gray-100 bg-white text-gray-700 hover:border-gray-300'}`}
+                            >
+                              {e.name}
+                            </button>
+                            {q > 0 && (
+                              <>
+                                <span className="absolute top-1.5 right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-fresco text-white text-xs font-black flex items-center justify-center pointer-events-none">{q}</span>
+                                <button onClick={() => setPendingQty((m) => ({ ...m, [e.id]: Math.max(0, q - 1) }))} aria-label={`Sacar ${e.name}`} className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-lg bg-white border border-gray-200 flex items-center justify-center shadow-sm"><Minus size={13} /></button>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="space-y-2 max-h-[45vh] overflow-y-auto">
               {optionsFor(pending).map((e) => {
                 const q = pendingQty[e.id] ?? 0;
@@ -293,6 +334,7 @@ export default function PosModal({ restaurantId, shiftId, onClose, onSaved, onPr
                 );
               })}
             </div>
+            )}
             <button onClick={confirmPending} disabled={!!pending.flavors && pickedTotal < pending.flavors.min} className="w-full bg-gray-900 text-white py-3 rounded-xl font-bold disabled:opacity-40">
               {pending.flavors && pickedTotal < pending.flavors.min
                 ? `Elegí ${pending.flavors.min - pickedTotal} ${pending.flavors.min - pickedTotal === 1 ? 'sabor' : 'sabores'} más`
