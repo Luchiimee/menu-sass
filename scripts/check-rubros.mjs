@@ -34,7 +34,7 @@ console.log('sitemap y enlaces');
 {
   const sitemap = readFileSync(new URL('../app/sitemap.ts', import.meta.url), 'utf8');
   check('el sitemap incluye los rubros', sitemap.includes('RUBROS.map') && sitemap.includes('RUBRO_PATH'));
-  const home = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../components/landing/LandingV2.tsx', import.meta.url), 'utf8');
   check('la home enlaza a las páginas de rubro (links internos)', home.includes('RUBROS.map') && home.includes('RUBRO_PATH(r.slug)'));
   const page = readFileSync(new URL('../app/menu-digital/[rubro]/page.tsx', import.meta.url), 'utf8');
   check('la página solo genera los rubros de la lista (si no, 404) y tiene canonical', page.includes('dynamicParams = false') && page.includes('generateStaticParams') && page.includes('canonical'));
