@@ -27,6 +27,19 @@ export const SHOWCASE: ShowcaseConfig[] = [
     rubro: 'Hamburguesería',
     note: 'Adicionales, combos y seguimiento del pedido en vivo, del celular del cliente a tu panel.',
   },
+  {
+    slug: 'pizzeria-demo',
+    kind: 'demo',
+    rubro: 'Pizzería',
+    note: 'Pedidos para delivery, retiro o mesa, con el envío por zonas ya sumado al total.',
+  },
+];
+
+// Menús que se ven en los teléfonos de la portada (cuentas demo nuestras, nunca clientes). El primero va al frente.
+export const HERO: ShowcaseConfig[] = [
+  { slug: 'snappy-demo', kind: 'demo', rubro: 'Hamburguesería', note: '' },
+  { slug: 'pizzeria-demo', kind: 'demo', rubro: 'Pizzería', note: '' },
+  { slug: 'heladeria-demo', kind: 'demo', rubro: 'Heladería', note: '' },
 ];
 
 export type ShowcaseProduct = { name: string; price: number | null; image: string | null };

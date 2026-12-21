@@ -175,7 +175,7 @@ const faqs = [
   },
 ];
 
-export function LandingV2({ menus }: { menus: ShowcaseMenu[] }) {
+export function LandingV2({ menus, heroMenus }: { menus: ShowcaseMenu[]; heroMenus: ShowcaseMenu[] }) {
   return (
     <div id="inicio" className="lp min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -223,7 +223,7 @@ export function LandingV2({ menus }: { menus: ShowcaseMenu[] }) {
 
             <div className="relative mx-auto w-full max-w-[590px] lg:mx-0">
               <div className="dot-grid absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-70" />
-              <HeroMockup menus={menus} />
+              <HeroMockup menus={heroMenus} />
               <div className="lp-pop absolute -left-2 bottom-8 z-20 flex items-center gap-3 rounded-2xl border border-border/70 bg-card p-3.5 shadow-lp-float sm:-left-6 sm:bottom-14 sm:p-4">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-accent-foreground">
                   <ShoppingBag className="size-5" />
@@ -578,7 +578,7 @@ export function LandingV2({ menus }: { menus: ShowcaseMenu[] }) {
         <section id="cierre" className="px-5 pb-10 sm:px-8 sm:pb-14 lg:px-10">
           <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] bg-primary px-6 py-14 text-center shadow-lp-card sm:px-12 sm:py-20">
             <div className="dot-grid absolute inset-0 opacity-25" />
-            <SnappyMark className="relative mx-auto h-12 w-10" />
+            <span className="relative mx-auto flex size-16 items-center justify-center rounded-2xl bg-background shadow-lp-float"><SnappyMark className="h-10" /></span>
             <h2 className="relative mx-auto mt-6 max-w-3xl text-balance font-display text-3xl font-bold leading-tight tracking-[-0.05em] text-primary-foreground sm:text-5xl">
               Tu próximo pedido puede entrar por acá.
             </h2>
