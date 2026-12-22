@@ -24,7 +24,7 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
         />
 
         <div className={`mt-14 grid gap-14 lg:gap-20 ${cols}`}>
-          {menus.map((menu, index) => {
+          {menus.map((menu) => {
             const href = `/${menu.slug}`;
             return (
               <article key={menu.slug} className="flex flex-col items-center text-center">
@@ -43,7 +43,7 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
                       className="lp-float rounded-[1.8rem] transition-transform duration-300"
                     />
                   </div>
-                  <ReviewBubble text={menu.note} author={menu.author} side={index === menus.length - 1 && menus.length > 1 ? "left" : "right"} />
+                  <ReviewBubble text={menu.note} author={menu.author} />
                 </div>
 
                 <div className="mt-8 flex max-w-xs flex-col items-center">
