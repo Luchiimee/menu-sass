@@ -29,15 +29,11 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
             return (
               <article key={menu.slug} className="flex flex-col items-center text-center">
                 <div className="relative">
-                  <span
-                    className={
-                      menu.kind === "real"
-                        ? "absolute -left-3 -top-3 z-20 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-lp-float"
-                        : "absolute -left-3 -top-3 z-20 rounded-full bg-background px-3 py-1.5 text-xs font-bold text-foreground shadow-lp-float"
-                    }
-                  >
-                    {menu.kind === "real" ? "Cliente real" : "Menú de ejemplo"}
-                  </span>
+                  {menu.kind === "real" ? (
+                    <span className="absolute -left-3 -top-3 z-20 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-lp-float">
+                      Cliente real
+                    </span>
+                  ) : null}
                   <div className="peer/menu">
                     <LiveMenuPeek
                       slug={menu.slug}

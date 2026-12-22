@@ -11,8 +11,8 @@ export type ShowcaseConfig = {
   kind: ShowcaseKind;
   rubro: string;
   note: string;
-  // Solo en demos: firma de la reseña de ejemplo (se muestra marcada como ejemplo). Un cliente real
-  // lleva su comentario textual y su firma; nunca se inventa una reseña a nombre de un comercio real.
+  // Firma de la reseña: SOLO para clientes reales, con su comentario textual. Las demos no llevan reseña
+  // (serían opiniones inventadas); su texto es una descripción.
   author?: string;
 };
 
@@ -23,21 +23,19 @@ export const SHOWCASE: ShowcaseConfig[] = [
     kind: 'real',
     rubro: 'Dietética',
     // Pendiente: reemplazar por el comentario textual de la dueña (con su firma en author).
-    note: 'Catálogo con fotos y venta por peso: sus clientes arman el pedido desde el celular, sin preguntar precios.',
+    note: 'Catálogo con fotos y venta por peso: sus clientes arman el pedido solos desde el celular.',
   },
   {
     slug: 'snappy-demo',
     kind: 'demo',
     rubro: 'Hamburguesería',
-    note: 'Los viernes se nos llenaba el WhatsApp. Ahora los pedidos entran ordenados al panel y el cliente sigue su burger en vivo.',
-    author: 'Martín, Toro Burger',
+    note: 'Pedidos ordenados en el panel y el cliente sigue su burger en vivo, sin preguntar por WhatsApp.',
   },
   {
     slug: 'fuoco-pizzeria',
     kind: 'demo',
     rubro: 'Pizzería',
-    note: 'Con el QR en cada mesa, los mozos dejaron la comanda en papel. Y el envío se cobra solo, según la zona.',
-    author: 'Lucía, Fuoco Pizzería',
+    note: 'QR en cada mesa, comandas sin papel y el envío que se cobra solo según la zona.',
   },
 ];
 
