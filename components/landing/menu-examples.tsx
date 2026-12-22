@@ -22,48 +22,38 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
           description="Estos son menús de verdad, cargados en vivo. Recorrelos como lo haría tu cliente: categorías, productos y pedido en pocos toques."
         />
 
-        <div className={`mt-12 grid gap-6 ${cols}`}>
+        <div className={`mt-14 grid gap-14 ${cols}`}>
           {menus.map((menu) => {
             const href = `/${menu.slug}`;
             return (
-              <article
-                key={menu.slug}
-                className="group flex flex-col overflow-hidden rounded-[1.75rem] border border-border/80 bg-card shadow-lp-soft"
-              >
-                <div className="dot-grid relative flex h-72 justify-center overflow-hidden border-b border-border/70 bg-mint/60 px-6 pt-12">
+              <article key={menu.slug} className="group flex flex-col items-center text-center">
+                <div className="relative">
                   <span
                     className={
                       menu.kind === "real"
-                        ? "absolute left-4 top-4 z-20 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-sm"
-                        : "absolute left-4 top-4 z-20 rounded-full bg-background px-3 py-1.5 text-xs font-bold text-foreground shadow-sm"
+                        ? "absolute -left-3 -top-3 z-20 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-lp-float"
+                        : "absolute -left-3 -top-3 z-20 rounded-full bg-background px-3 py-1.5 text-xs font-bold text-foreground shadow-lp-float"
                     }
                   >
                     {menu.kind === "real" ? "Cliente real" : "Menú de ejemplo"}
                   </span>
-                  <span className="pointer-events-none absolute right-4 top-4 z-20 hidden items-center gap-1 rounded-full bg-background/90 px-3 py-1.5 text-[11px] font-bold text-foreground shadow-sm md:inline-flex">
-                    En vivo · probalo acá
-                  </span>
-                  <LiveMenuPeek slug={menu.slug} name={menu.name} width={260} height={300} className="rotate-[-2deg] transition-transform duration-300 group-hover:rotate-0" />
+                  <LiveMenuPeek
+                    slug={menu.slug}
+                    name={menu.name}
+                    width={250}
+                    height={400}
+                    className="lp-float rounded-[1.8rem] transition-transform duration-300 group-hover:-translate-y-1"
+                  />
                 </div>
 
-                <div className="flex flex-1 flex-col p-6">
-                  <div className="flex items-center gap-3">
-                    {menu.logo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={menu.logo} alt="" loading="lazy" className="size-11 shrink-0 rounded-full border border-border object-cover" />
-                    ) : null}
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">{menu.rubro}</p>
-                      <h3 className="truncate font-display text-xl font-bold tracking-tight">{menu.name}</h3>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 flex flex-1 gap-3 rounded-2xl bg-secondary/80 p-4">
-                    <Quote className="mt-0.5 size-4 shrink-0 fill-current text-primary" />
-                    <p className="text-sm leading-6 text-muted-foreground">{menu.note}</p>
-                  </div>
-
-                  <LinkButton variant="link" className="mt-5 h-auto self-start px-0 font-bold" href={href} target="_blank" rel="noreferrer">
+                <div className="mt-8 flex max-w-xs flex-col items-center">
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">{menu.rubro}</p>
+                  <h3 className="mt-1 font-display text-xl font-bold tracking-tight">{menu.name}</h3>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                    <Quote className="mr-1 inline size-3.5 -translate-y-0.5 fill-current text-primary" />
+                    {menu.note}
+                  </p>
+                  <LinkButton variant="link" className="mt-3 h-auto px-0 font-bold" href={href} target="_blank" rel="noreferrer">
                     Abrir el menú completo <ArrowUpRight />
                   </LinkButton>
                 </div>

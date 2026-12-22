@@ -1,15 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Bike, Check, CheckCircle2, ChefHat, ShoppingBag, X } from "lucide-react";
+import { Bell, Bike, Check, CheckCircle2, ChefHat, ShoppingBag, X } from "lucide-react";
 
 import { CartProvider } from "@/context/CartContext";
 import Portada from "@/components/templates/Portada";
-import Argentina from "@/components/templates/Argentina";
 import { cn } from "@/lib/cn";
 
 // Portada de la home: tres celulares dibujados con código, con las plantillas REALES de Snappy en modo mockup
-// (las mismas que se ven en Diseños del panel) y la pantalla de seguimiento copiada de CartFooter.
+// (las mismas que se ven en Diseños del panel) y las pantallas de seguimiento (delivery y mesa) copiadas de CartFooter.
 // No son links ni iframes: es solo la vista. Datos de ejemplo (fotos de Unsplash, como el panel).
 
 const NOOP = () => {};
@@ -41,30 +40,6 @@ const BURGER = {
   ],
 };
 
-const PIZZA = {
-  restaurant: {
-    name: "Pizzería Los Tíos",
-    description: "Pizza a la piedra",
-    theme_color: "#d32f2f",
-    bg_color: "#ffffff",
-    text_color: "#15160E",
-    show_banner: true,
-    hero_title: "Pizzas",
-    hero_badge_text: "A la piedra",
-    hero_badge_bg: "#F2B705",
-    hero_badge_color: "#4a3600",
-    banner_url: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&q=80",
-  },
-  products: [
-    { id: "p1", name: "Muzzarella", description: "Salsa de tomate, muzzarella y orégano.", price: 10500, image_url: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=300&q=80", category_id: "cp1" },
-    { id: "p2", name: "Napolitana", description: "Con tomate en rodajas, ajo y perejil.", price: 11800, image_url: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=300&q=80", category_id: "cp1" },
-    { id: "p3", name: "Empanadas x6", description: "Carne cortada a cuchillo.", price: 5400, image_url: "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=300&q=80", category_id: "cp2" },
-  ],
-  categories: [
-    { id: "cp1", name: "Pizzas" },
-    { id: "cp2", name: "Empanadas" },
-  ],
-};
 
 function Phone({ width, height, className, children }: { width: number; height: number; className?: string; children: ReactNode }) {
   const scale = width / SCREEN;
@@ -154,26 +129,72 @@ function TrackingScreen() {
   );
 }
 
-// Menú abierto desde el QR de una mesa: la plantilla muestra "Mesa 4" y abajo el botón del pedido.
+// Copia visual de la pantalla de espera de un pedido de MESA de CartFooter ("Cocinando", Llamar Mozo).
 function MesaScreen() {
+  const steps = [
+    { label: "Pedido", icon: ShoppingBag },
+    { label: "Confirmado", icon: Check },
+    { label: "Cocinando", icon: ChefHat },
+    { label: "Entregado", icon: CheckCircle2 },
+  ];
+  const active = 2;
+  const items = [
+    { q: 1, name: "Muzzarella", price: "$10.500" },
+    { q: 1, name: "Napolitana", price: "$11.800" },
+  ];
   return (
-    <div className="relative h-full overflow-hidden">
-      <Argentina
-        restaurant={PIZZA.restaurant}
-        products={PIZZA.products}
-        categories={PIZZA.categories}
-        fetchedExtras={[]}
-        isOpen
-        onAddToCart={NOOP}
-        setShowInfo={NOOP}
-        isMockup
-        mesaLabel="Mesa 4"
-      />
-      <div className="absolute inset-x-4 bottom-6 flex items-center justify-between rounded-2xl bg-black px-5 py-4 text-white shadow-2xl">
-        <span className="flex items-center gap-2 text-[12px] font-black uppercase tracking-widest">
-          <ShoppingBag size={16} /> Pedir a la Mesa 4
-        </span>
-        <span className="text-[14px] font-black">$22.300</span>
+    <div className="relative flex h-full flex-col overflow-hidden bg-slate-100 px-6 pt-4 text-center font-sans">
+      <span className="absolute right-6 top-6 z-20 rounded-full border border-slate-200 bg-white p-2 shadow-sm">
+        <X size={20} className="text-slate-600" />
+      </span>
+      <div className="-mx-6 mb-2 flex justify-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/mesa-hero.png" alt="" className="h-[270px] w-full object-cover object-top" />
+      </div>
+      <div className="relative z-10 -mt-4 rounded-[24px] border border-slate-100 bg-white p-5 shadow-sm">
+        <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-slate-400">Mesa 4</p>
+        <div className="mb-3 flex justify-center">
+          <span className="rounded-full bg-orange-100 px-4 py-1.5 text-center text-[11px] font-black uppercase tracking-wide text-orange-700">
+            Cocinando 🔥
+          </span>
+        </div>
+        <div className="mb-5 flex w-full items-start px-1">
+          {steps.flatMap((step, i) => {
+            const Icon = step.icon;
+            const done = i < active;
+            const current = i === active;
+            const out: ReactNode[] = [
+              <div key={`m${i}`} className="flex flex-col items-center">
+                <div className={cn("flex size-9 items-center justify-center rounded-full", done || current ? "bg-green-600" : "bg-slate-100")}>
+                  {done ? <Check size={14} className="text-white" /> : <Icon size={14} className={current ? "text-white" : "text-slate-300"} />}
+                </div>
+                <span className={cn("mt-1 max-w-[44px] text-center text-[9px] font-bold leading-tight", i > active ? "text-slate-300" : "text-gray-600")}>
+                  {step.label}
+                </span>
+              </div>,
+            ];
+            if (i < steps.length - 1) out.push(<div key={`ml${i}`} className={cn("mt-[18px] h-0.5 flex-1", done ? "bg-green-600" : "bg-slate-200")} />);
+            return out;
+          })}
+        </div>
+        <div className="my-3 border-t border-slate-100" />
+        <div className="space-y-2">
+          {items.map((it) => (
+            <div key={it.name} className="flex justify-between text-[13px] text-slate-600">
+              <span>{it.q}x {it.name}</span>
+              <span>{it.price}</span>
+            </div>
+          ))}
+          <div className="flex justify-between border-t border-slate-100 pt-2 text-[15px] font-black">
+            <span>Total</span>
+            <span className="text-green-700">$22.300</span>
+          </div>
+        </div>
+      </div>
+      <div className="-mx-6 mt-4 flex-1 border-t border-gray-50 bg-white p-4">
+        <div className="flex w-full items-center justify-center gap-2 rounded-2xl border border-surface bg-[#F0FAF6] py-4 text-[10px] font-black uppercase tracking-widest text-[#17A06D]">
+          <Bell size={18} /> Llamar Mozo
+        </div>
       </div>
     </div>
   );
