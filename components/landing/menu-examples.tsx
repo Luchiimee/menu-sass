@@ -1,8 +1,9 @@
-import { ArrowUpRight, MessageCircle, Sparkles } from "lucide-react";
+import { ArrowUpRight, MessageCircle } from "lucide-react";
 
 import { SectionHeading } from "@/components/landing/brand";
 import { LinkButton } from "@/components/landing/button";
 import { LiveMenuPeek } from "@/components/landing/live-menu-peek";
+import { ReviewBubble } from "@/components/landing/review-bubble";
 import type { ShowcaseMenu } from "@/lib/landingShowcase";
 
 export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
@@ -27,7 +28,7 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
             const href = `/${menu.slug}`;
             return (
               <article key={menu.slug} className="flex flex-col items-center text-center">
-                <div className="group/menu relative">
+                <div className="relative">
                   <span
                     className={
                       menu.kind === "real"
@@ -37,37 +38,23 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
                   >
                     {menu.kind === "real" ? "Cliente real" : "Menú de ejemplo"}
                   </span>
-                  <LiveMenuPeek
-                    slug={menu.slug}
-                    name={menu.name}
-                    width={250}
-                    height={400}
-                    className="lp-float rounded-[1.8rem] transition-transform duration-300"
-                  />
-                  {/* Burbuja al costado del menú. Al pasar el mouse por el menú sube casi por fuera y se desvanece. */}
-                  <figure className="pointer-events-none absolute -right-20 top-16 z-20 hidden w-60 rounded-2xl rounded-bl-md bg-card p-4 text-left shadow-lp-float ring-1 ring-foreground/5 transition-all duration-500 ease-out md:block md:group-hover/menu:-translate-y-40 md:group-hover/menu:translate-x-12 md:group-hover/menu:rotate-3 md:group-hover/menu:opacity-10">
-                    {menu.author ? (
-                      <>
-                        <span className="mb-2 inline-block rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                          Reseña de ejemplo
-                        </span>
-                        <blockquote className="text-sm leading-6 text-foreground/80">“{menu.note}”</blockquote>
-                        <figcaption className="mt-2 text-xs font-bold text-foreground">{menu.author}</figcaption>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="mb-1.5 size-4 text-primary" />
-                        <p className="text-sm leading-6 text-muted-foreground">{menu.note}</p>
-                      </>
-                    )}
-                  </figure>
+                  <div className="peer/menu">
+                    <LiveMenuPeek
+                      slug={menu.slug}
+                      name={menu.name}
+                      width={250}
+                      height={400}
+                      className="lp-float rounded-[1.8rem] transition-transform duration-300"
+                    />
+                  </div>
+                  <ReviewBubble text={menu.note} author={menu.author} />
                 </div>
 
                 <div className="mt-8 flex max-w-xs flex-col items-center">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">{menu.rubro}</p>
                   <h3 className="mt-1 font-display text-xl font-bold tracking-tight">{menu.name}</h3>
                   <p className="mt-3 text-sm leading-6 text-muted-foreground md:hidden">
-                    {menu.author ? `“${menu.note}” — ${menu.author} (reseña de ejemplo)` : menu.note}
+                    {menu.author ? `“${menu.note}” — ${menu.author}` : menu.note}
                   </p>
                   <LinkButton variant="link" className="mt-3 h-auto px-0 font-bold" href={href} target="_blank" rel="noreferrer">
                     Abrir el menú completo <ArrowUpRight />

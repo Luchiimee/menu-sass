@@ -23,20 +23,20 @@ export const SHOWCASE: ShowcaseConfig[] = [
     kind: 'real',
     rubro: 'Dietética',
     // Pendiente: reemplazar por el comentario textual de la dueña (con su firma en author).
-    note: 'Catálogo completo con fotos y venta por peso: sus clientes arman el pedido desde el celular, sin preguntar precios por WhatsApp.',
+    note: 'Catálogo con fotos y venta por peso: sus clientes arman el pedido desde el celular, sin preguntar precios.',
   },
   {
     slug: 'snappy-demo',
     kind: 'demo',
     rubro: 'Hamburguesería',
-    note: 'Los viernes se nos llenaba el WhatsApp y perdíamos pedidos. Ahora entran todos al panel, ordenados, y el cliente ve solo cuándo sale su burger. Cambiamos precios en un minuto, sin reimprimir nada.',
+    note: 'Los viernes se nos llenaba el WhatsApp. Ahora los pedidos entran ordenados al panel y el cliente sigue su burger en vivo.',
     author: 'Martín, Toro Burger',
   },
   {
     slug: 'fuoco-pizzeria',
     kind: 'demo',
     rubro: 'Pizzería',
-    note: 'Pusimos el QR en cada mesa y los mozos ya no corren con la comanda en papel. El delivery cobra el envío según la zona, así que se terminaron las discusiones por el precio.',
+    note: 'Con el QR en cada mesa, los mozos dejaron la comanda en papel. Y el envío se cobra solo, según la zona.',
     author: 'Lucía, Fuoco Pizzería',
   },
 ];
