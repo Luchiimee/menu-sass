@@ -15,11 +15,11 @@ export function ReviewBubble({ text, author, side = "right" }: { text: string; a
   return (
     <figure
       className={cn(
-        "absolute top-24 z-20 hidden w-52 rounded-2xl bg-card p-3 text-left shadow-lp-float ring-1 ring-foreground/5 transition-all duration-500 ease-out md:block",
+        "absolute z-20 hidden w-52 rounded-2xl bg-card p-3 text-left shadow-lp-float ring-1 ring-foreground/5 transition-all duration-500 ease-out md:block",
         "md:peer-hover/menu:pointer-events-none md:peer-hover/menu:-translate-y-40 md:peer-hover/menu:opacity-10",
         side === "right"
-          ? "-right-[150px] rounded-bl-md md:peer-hover/menu:translate-x-12 md:peer-hover/menu:rotate-3"
-          : "-left-[150px] rounded-br-md md:peer-hover/menu:-translate-x-12 md:peer-hover/menu:-rotate-3",
+          ? "-right-[150px] top-24 rounded-bl-md md:peer-hover/menu:translate-x-12 md:peer-hover/menu:rotate-3"
+          : "-left-[150px] top-[240px] rounded-br-md md:peer-hover/menu:-translate-x-12 md:peer-hover/menu:-rotate-3",
       )}
     >
       {author ? (
