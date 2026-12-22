@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Bell, Bike, Check, CheckCircle2, ChefHat, ShoppingBag, X } from "lucide-react";
 
 import { CartProvider } from "@/context/CartContext";
@@ -200,27 +200,70 @@ function MesaScreen() {
   );
 }
 
+function BurgerScreen() {
+  return (
+    <Portada
+      restaurant={BURGER.restaurant}
+      products={BURGER.products}
+      categories={BURGER.categories}
+      fetchedExtras={[]}
+      isOpen
+      onAddToCart={NOOP}
+      setShowInfo={NOOP}
+      isMockup
+    />
+  );
+}
+
+const MOBILE_SLIDES = [BurgerScreen, MesaScreen, TrackingScreen];
+
+// En celular: un solo teléfono que va cambiando de pantalla con un fundido (menú → mesa → seguimiento).
+function MobileCarousel() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setI((x) => (x + 1) % MOBILE_SLIDES.length), 3800);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div className="relative h-[486px] w-[252px]">
+      {MOBILE_SLIDES.map((Slide, idx) => (
+        <div
+          key={idx}
+          className={cn(
+            "absolute inset-0 transition-all duration-700 ease-out",
+            idx === i ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0",
+          )}
+        >
+          <Phone width={236} height={470}>
+            <Slide />
+          </Phone>
+        </div>
+      ))}
+      <div className="absolute -bottom-7 left-1/2 flex -translate-x-1/2 gap-1.5">
+        {MOBILE_SLIDES.map((_, idx) => (
+          <span key={idx} className={cn("h-1.5 rounded-full transition-all duration-500", idx === i ? "w-5 bg-primary" : "w-1.5 bg-primary/30")} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function HeroMockup() {
   return (
     <CartProvider>
-      <div className="relative mx-auto flex h-[520px] w-full max-w-[590px] items-center justify-center overflow-hidden rounded-[2rem] border border-primary/10 bg-mint/75 shadow-lp-soft sm:h-[560px] sm:rounded-[2.5rem]">
-        <Phone width={176} height={370} className="absolute left-[3%] top-[15%] hidden -rotate-6 sm:block">
+      <div className="relative mx-auto flex h-[560px] w-full max-w-[590px] items-center justify-center overflow-hidden rounded-[2rem] border border-primary/10 bg-mint/75 pb-6 shadow-lp-soft sm:hidden">
+        <MobileCarousel />
+      </div>
+      <div className="relative mx-auto hidden h-[560px] w-full max-w-[590px] items-center justify-center overflow-hidden rounded-[2.5rem] border border-primary/10 bg-mint/75 shadow-lp-soft sm:flex">
+        <Phone width={176} height={370} className="absolute left-[3%] top-[15%] -rotate-6">
           <MesaScreen />
         </Phone>
-        <Phone width={176} height={370} className="absolute right-[3%] top-[15%] hidden rotate-6 sm:block">
+        <Phone width={176} height={370} className="absolute right-[3%] top-[15%] rotate-6">
           <TrackingScreen />
         </Phone>
         <Phone width={236} height={470} className="lp-float relative z-10">
-          <Portada
-            restaurant={BURGER.restaurant}
-            products={BURGER.products}
-            categories={BURGER.categories}
-            fetchedExtras={[]}
-            isOpen
-            onAddToCart={NOOP}
-            setShowInfo={NOOP}
-            isMockup
-          />
+          <BurgerScreen />
         </Phone>
       </div>
     </CartProvider>

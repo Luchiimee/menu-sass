@@ -44,17 +44,31 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
                     height={400}
                     className="lp-float rounded-[1.8rem] transition-transform duration-300"
                   />
-                  {/* Burbuja al costado del menú. Al pasar el mouse por el menú se corre arriba y al costado para dejarlo ver. */}
-                  <div className="pointer-events-none absolute -right-14 top-20 z-20 hidden w-48 rounded-2xl rounded-bl-md bg-card p-4 text-left text-sm leading-6 text-muted-foreground shadow-lp-float ring-1 ring-foreground/5 transition-all duration-300 ease-out md:block md:group-hover/menu:-translate-y-24 md:group-hover/menu:translate-x-10 md:group-hover/menu:rotate-3 md:group-hover/menu:opacity-90">
-                    <Sparkles className="mb-1.5 size-4 text-primary" />
-                    {menu.note}
-                  </div>
+                  {/* Burbuja al costado del menú. Al pasar el mouse por el menú sube casi por fuera y se desvanece. */}
+                  <figure className="pointer-events-none absolute -right-20 top-16 z-20 hidden w-60 rounded-2xl rounded-bl-md bg-card p-4 text-left shadow-lp-float ring-1 ring-foreground/5 transition-all duration-500 ease-out md:block md:group-hover/menu:-translate-y-40 md:group-hover/menu:translate-x-12 md:group-hover/menu:rotate-3 md:group-hover/menu:opacity-10">
+                    {menu.author ? (
+                      <>
+                        <span className="mb-2 inline-block rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Reseña de ejemplo
+                        </span>
+                        <blockquote className="text-sm leading-6 text-foreground/80">“{menu.note}”</blockquote>
+                        <figcaption className="mt-2 text-xs font-bold text-foreground">{menu.author}</figcaption>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="mb-1.5 size-4 text-primary" />
+                        <p className="text-sm leading-6 text-muted-foreground">{menu.note}</p>
+                      </>
+                    )}
+                  </figure>
                 </div>
 
                 <div className="mt-8 flex max-w-xs flex-col items-center">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">{menu.rubro}</p>
                   <h3 className="mt-1 font-display text-xl font-bold tracking-tight">{menu.name}</h3>
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground md:hidden">{menu.note}</p>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground md:hidden">
+                    {menu.author ? `“${menu.note}” — ${menu.author} (reseña de ejemplo)` : menu.note}
+                  </p>
                   <LinkButton variant="link" className="mt-3 h-auto px-0 font-bold" href={href} target="_blank" rel="noreferrer">
                     Abrir el menú completo <ArrowUpRight />
                   </LinkButton>

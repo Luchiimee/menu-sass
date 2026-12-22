@@ -11,6 +11,9 @@ export type ShowcaseConfig = {
   kind: ShowcaseKind;
   rubro: string;
   note: string;
+  // Solo en demos: firma de la reseña de ejemplo (se muestra marcada como ejemplo). Un cliente real
+  // lleva su comentario textual y su firma; nunca se inventa una reseña a nombre de un comercio real.
+  author?: string;
 };
 
 // Orden en que aparecen en la home. 'real' = cliente que aceptó aparecer; 'demo' = cuenta nuestra de ejemplo.
@@ -19,19 +22,22 @@ export const SHOWCASE: ShowcaseConfig[] = [
     slug: 'Donacocafrutosecos',
     kind: 'real',
     rubro: 'Dietética',
-    note: 'Catálogo completo con fotos y venta por peso: el cliente arma su pedido sin preguntar precios por WhatsApp.',
+    // Pendiente: reemplazar por el comentario textual de la dueña (con su firma en author).
+    note: 'Catálogo completo con fotos y venta por peso: sus clientes arman el pedido desde el celular, sin preguntar precios por WhatsApp.',
   },
   {
     slug: 'snappy-demo',
     kind: 'demo',
     rubro: 'Hamburguesería',
-    note: 'Adicionales, combos y seguimiento del pedido en vivo, del celular del cliente a tu panel.',
+    note: 'Los viernes se nos llenaba el WhatsApp y perdíamos pedidos. Ahora entran todos al panel, ordenados, y el cliente ve solo cuándo sale su burger. Cambiamos precios en un minuto, sin reimprimir nada.',
+    author: 'Martín, Toro Burger',
   },
   {
     slug: 'fuoco-pizzeria',
     kind: 'demo',
     rubro: 'Pizzería',
-    note: 'Pedidos para delivery, retiro o mesa, con el envío por zonas ya sumado al total.',
+    note: 'Pusimos el QR en cada mesa y los mozos ya no corren con la comanda en papel. El delivery cobra el envío según la zona, así que se terminaron las discusiones por el precio.',
+    author: 'Lucía, Fuoco Pizzería',
   },
 ];
 
