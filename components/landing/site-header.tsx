@@ -50,7 +50,7 @@ export function SiteHeader() {
           <LinkButton variant="ghost" size="sm" href="/login">
             Iniciar sesión
           </LinkButton>
-          <LinkButton href="/register">
+          <LinkButton href="/login">
             Probar gratis <ArrowRight />
           </LinkButton>
         </div>
@@ -102,7 +102,7 @@ export function SiteHeader() {
               ))}
             </nav>
             <div className="mt-auto grid gap-3 border-t border-border p-6">
-              <LinkButton size="lg" href="/register">
+              <LinkButton size="lg" href="/login">
                 Probar 14 días gratis <ArrowRight />
               </LinkButton>
               <LinkButton variant="outline" size="lg" href="/login">

@@ -36,7 +36,7 @@ import { MenuExamples } from "@/components/landing/menu-examples";
 import { SiteHeader } from "@/components/landing/site-header";
 import { LinkButton } from "@/components/landing/button";
 
-const registerUrl = "/register";
+const registerUrl = "/login";
 const whatsappUrl =
   "https://wa.me/542324313123?text=Hola%2C%20quiero%20conocer%20m%C3%A1s%20sobre%20Snappy";
 

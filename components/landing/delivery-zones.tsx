@@ -42,7 +42,7 @@ export function DeliveryZones() {
             Distancias y precios ilustrativos, como en nuestra demo. Vos elegís los radios y las
             tarifas de tu negocio.
           </p>
-          <LinkButton size="lg" className="mt-7" href="https://snappy.uno/register">
+          <LinkButton size="lg" className="mt-7" href="/login">
               Probar 14 días gratis <ArrowRight />
             </LinkButton>
           <p className="mt-3 text-xs text-muted-foreground">Disponible en GO y Plus.</p>
