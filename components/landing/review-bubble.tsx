@@ -16,7 +16,7 @@ export function ReviewBubble({ text, author }: { text: string; author?: string }
     <figure
       className={cn(
         "absolute z-20 hidden w-52 rounded-2xl bg-card p-3 text-left shadow-lp-float ring-1 ring-foreground/5 transition-all duration-500 ease-out md:block",
-        "-right-16 top-16 md:peer-hover/menu:pointer-events-none md:peer-hover/menu:-translate-y-40 md:peer-hover/menu:translate-x-12 md:peer-hover/menu:rotate-3 md:peer-hover/menu:opacity-10",
+        "-right-28 top-6 md:peer-hover/menu:pointer-events-none md:peer-hover/menu:-translate-y-40 md:peer-hover/menu:translate-x-12 md:peer-hover/menu:rotate-3 md:peer-hover/menu:opacity-10",
       )}
     >
       {/* Puntita de globo de chat, apuntando al menú */}
