@@ -35,12 +35,6 @@ export const SHOWCASE: ShowcaseConfig[] = [
   },
 ];
 
-// Menús que se ven en los teléfonos de la portada (cuentas demo nuestras, nunca clientes). El primero va al frente.
-export const HERO: ShowcaseConfig[] = [
-  { slug: 'snappy-demo', kind: 'demo', rubro: 'Hamburguesería', note: '' },
-  { slug: 'pizzeria-demo', kind: 'demo', rubro: 'Pizzería', note: '' },
-  { slug: 'heladeria-demo', kind: 'demo', rubro: 'Heladería', note: '' },
-];
 
 export type ShowcaseProduct = { name: string; price: number | null; image: string | null };
 

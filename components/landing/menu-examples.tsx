@@ -2,7 +2,7 @@ import { ArrowUpRight, MessageCircle, Quote } from "lucide-react";
 
 import { SectionHeading } from "@/components/landing/brand";
 import { LinkButton } from "@/components/landing/button";
-import { LiveMenuPhone } from "@/components/landing/live-menu-phone";
+import { LiveMenuPeek } from "@/components/landing/live-menu-peek";
 import type { ShowcaseMenu } from "@/lib/landingShowcase";
 
 export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
@@ -28,9 +28,9 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
             return (
               <article
                 key={menu.slug}
-                className="flex flex-col overflow-hidden rounded-[1.75rem] border border-border/80 bg-card shadow-lp-soft"
+                className="group flex flex-col overflow-hidden rounded-[1.75rem] border border-border/80 bg-card shadow-lp-soft"
               >
-                <div className="dot-grid relative flex justify-center bg-mint/60 px-4 pb-8 pt-6">
+                <div className="dot-grid relative flex h-72 justify-center overflow-hidden border-b border-border/70 bg-mint/60 px-6 pt-12">
                   <span
                     className={
                       menu.kind === "real"
@@ -40,7 +40,10 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
                   >
                     {menu.kind === "real" ? "Cliente real" : "Menú de ejemplo"}
                   </span>
-                  <LiveMenuPhone slug={menu.slug} name={menu.name} width={230} height={440} interactive />
+                  <span className="pointer-events-none absolute right-4 top-4 z-20 hidden items-center gap-1 rounded-full bg-background/90 px-3 py-1.5 text-[11px] font-bold text-foreground shadow-sm md:inline-flex">
+                    En vivo · probalo acá
+                  </span>
+                  <LiveMenuPeek slug={menu.slug} name={menu.name} width={260} height={300} className="rotate-[-2deg] transition-transform duration-300 group-hover:rotate-0" />
                 </div>
 
                 <div className="flex flex-1 flex-col p-6">

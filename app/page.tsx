@@ -4,7 +4,7 @@ import { Manrope, Sora } from "next/font/google";
 import "./landing.css";
 import { LandingV2 } from "@/components/landing/LandingV2";
 import { StandaloneRedirect } from "@/components/landing/standalone-redirect";
-import { HERO, getShowcaseMenus } from "@/lib/landingShowcase";
+import { getShowcaseMenus } from "@/lib/landingShowcase";
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--lp-font-sans", display: "swap" });
 const sora = Sora({ subsets: ["latin"], weight: ["600", "700"], variable: "--lp-font-display", display: "swap" });
@@ -27,11 +27,11 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [menus, heroMenus] = await Promise.all([getShowcaseMenus(), getShowcaseMenus(HERO)]);
+  const menus = await getShowcaseMenus();
   return (
     <div className={`${manrope.variable} ${sora.variable}`}>
       <StandaloneRedirect />
-      <LandingV2 menus={menus} heroMenus={heroMenus} />
+      <LandingV2 menus={menus} />
     </div>
   );
 }

@@ -175,7 +175,7 @@ const faqs = [
   },
 ];
 
-export function LandingV2({ menus, heroMenus }: { menus: ShowcaseMenu[]; heroMenus: ShowcaseMenu[] }) {
+export function LandingV2({ menus }: { menus: ShowcaseMenu[] }) {
   return (
     <div id="inicio" className="lp min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -223,7 +223,7 @@ export function LandingV2({ menus, heroMenus }: { menus: ShowcaseMenu[]; heroMen
 
             <div className="relative mx-auto w-full max-w-[590px] lg:mx-0">
               <div className="dot-grid absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-70" />
-              <HeroMockup menus={heroMenus} />
+              <HeroMockup />
               <div className="lp-pop absolute -left-2 bottom-8 z-20 flex items-center gap-3 rounded-2xl border border-border/70 bg-card p-3.5 shadow-lp-float sm:-left-6 sm:bottom-14 sm:p-4">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-accent-foreground">
                   <ShoppingBag className="size-5" />
