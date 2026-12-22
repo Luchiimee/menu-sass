@@ -22,8 +22,9 @@ export const SHOWCASE: ShowcaseConfig[] = [
     slug: 'Donacocafrutosecos',
     kind: 'real',
     rubro: 'Dietética',
-    // Pendiente: reemplazar por el comentario textual de la dueña (con su firma en author).
-    note: 'Catálogo con fotos y venta por peso: sus clientes arman el pedido solos desde el celular.',
+    // Reseña que mandó la dueña (21/12/2026), con correcciones mínimas de tipeo.
+    note: 'Me encanta Snappy: puedo recibir mis pedidos y avisar cuando están listos. También integré Mercado Pago y me pagan desde mi menú.',
+    author: 'Doña Coca, dietética',
   },
   {
     slug: 'snappy-demo',
