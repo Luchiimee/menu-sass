@@ -28,7 +28,7 @@ export const SHOWCASE: ShowcaseConfig[] = [
     note: 'Adicionales, combos y seguimiento del pedido en vivo, del celular del cliente a tu panel.',
   },
   {
-    slug: 'pizzeria-demo',
+    slug: 'fuoco-pizzeria',
     kind: 'demo',
     rubro: 'Pizzería',
     note: 'Pedidos para delivery, retiro o mesa, con el envío por zonas ya sumado al total.',

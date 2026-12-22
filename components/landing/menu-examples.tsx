@@ -1,4 +1,4 @@
-import { ArrowUpRight, MessageCircle, Quote } from "lucide-react";
+import { ArrowUpRight, MessageCircle, Sparkles } from "lucide-react";
 
 import { SectionHeading } from "@/components/landing/brand";
 import { LinkButton } from "@/components/landing/button";
@@ -22,12 +22,12 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
           description="Estos son menús de verdad, cargados en vivo. Recorrelos como lo haría tu cliente: categorías, productos y pedido en pocos toques."
         />
 
-        <div className={`mt-14 grid gap-14 ${cols}`}>
+        <div className={`mt-14 grid gap-14 lg:gap-20 ${cols}`}>
           {menus.map((menu) => {
             const href = `/${menu.slug}`;
             return (
-              <article key={menu.slug} className="group flex flex-col items-center text-center">
-                <div className="relative">
+              <article key={menu.slug} className="flex flex-col items-center text-center">
+                <div className="group/menu relative">
                   <span
                     className={
                       menu.kind === "real"
@@ -42,17 +42,19 @@ export function MenuExamples({ menus }: { menus: ShowcaseMenu[] }) {
                     name={menu.name}
                     width={250}
                     height={400}
-                    className="lp-float rounded-[1.8rem] transition-transform duration-300 group-hover:-translate-y-1"
+                    className="lp-float rounded-[1.8rem] transition-transform duration-300"
                   />
+                  {/* Burbuja al costado del menú. Al pasar el mouse por el menú se corre arriba y al costado para dejarlo ver. */}
+                  <div className="pointer-events-none absolute -right-14 top-20 z-20 hidden w-48 rounded-2xl rounded-bl-md bg-card p-4 text-left text-sm leading-6 text-muted-foreground shadow-lp-float ring-1 ring-foreground/5 transition-all duration-300 ease-out md:block md:group-hover/menu:-translate-y-24 md:group-hover/menu:translate-x-10 md:group-hover/menu:rotate-3 md:group-hover/menu:opacity-90">
+                    <Sparkles className="mb-1.5 size-4 text-primary" />
+                    {menu.note}
+                  </div>
                 </div>
 
                 <div className="mt-8 flex max-w-xs flex-col items-center">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">{menu.rubro}</p>
                   <h3 className="mt-1 font-display text-xl font-bold tracking-tight">{menu.name}</h3>
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                    <Quote className="mr-1 inline size-3.5 -translate-y-0.5 fill-current text-primary" />
-                    {menu.note}
-                  </p>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground md:hidden">{menu.note}</p>
                   <LinkButton variant="link" className="mt-3 h-auto px-0 font-bold" href={href} target="_blank" rel="noreferrer">
                     Abrir el menú completo <ArrowUpRight />
                   </LinkButton>
