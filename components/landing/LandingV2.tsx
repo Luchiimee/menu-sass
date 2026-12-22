@@ -159,6 +159,11 @@ const faqs = [
       "No. El menú se abre desde cualquier navegador. Tus clientes escanean el QR o entran al link y ya pueden ver productos, reservar o pedir.",
   },
   {
+    question: "¿Hay una app de Snappy para mi celular?",
+    answer:
+      "Estamos terminando la app de Snappy para Android, para que gestiones pedidos, caja y menú desde el celular. Muy pronto vas a poder descargarla desde Google Play. Mientras tanto, el panel funciona perfecto desde el navegador de tu celular.",
+  },
+  {
     question: "¿Cómo recibo los pedidos?",
     answer:
       "Según tu plan, los pedidos llegan a tu panel de gestión y también pueden enviarse con el detalle a WhatsApp. Desde el panel seguís cada estado.",
